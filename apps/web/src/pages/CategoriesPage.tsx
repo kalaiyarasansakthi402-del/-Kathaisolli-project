@@ -137,7 +137,7 @@ export const CategoriesPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>(urlCategory);
   const [searchQuery, setSearchQuery] = useState<string>(urlSearch);
   const [debouncedQuery, setDebouncedQuery] = useState<string>(urlSearch);
-  const [visibleCount, setVisibleCount] = useState<number>(12);
+  const [availableOnly, setAvailableOnly] = useState<boolean>(true);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const tabButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -162,7 +162,6 @@ export const CategoriesPage: React.FC = () => {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchQuery);
-      setVisibleCount(12);
     }, 250);
     return () => clearTimeout(timer);
   }, [searchQuery]);
@@ -170,7 +169,6 @@ export const CategoriesPage: React.FC = () => {
   // Update URL params when category or query changes
   const handleSelectCategory = (catId: string) => {
     setSelectedCategory(catId);
-    setVisibleCount(12);
     const newParams: Record<string, string> = {};
     if (catId && catId !== 'all') {
       newParams.category = catId;
@@ -219,11 +217,26 @@ export const CategoriesPage: React.FC = () => {
     retry: false,
   });
 
+  // Set of category slugs/names explicitly marked inactive in backend
+  const inactiveCategoryKeys = useMemo(() => {
+    const inactive = new Set<string>();
+    if (Array.isArray(apiCategories)) {
+      for (const cat of apiCategories) {
+        if (cat.isActive === false) {
+          if (cat.slug) inactive.add(cat.slug.toLowerCase());
+          if (cat.name) inactive.add(cat.name.toLowerCase());
+        }
+      }
+    }
+    return inactive;
+  }, [apiCategories]);
+
   // Merge static catalog tabs with dynamic categories from backend
-  const categoryTabs = useMemo(() => {
+  const allCategoryTabs = useMemo(() => {
     const tabs = [...CATALOG_CATEGORY_TABS];
     if (Array.isArray(apiCategories) && apiCategories.length > 0) {
       for (const cat of apiCategories) {
+        if (availableOnly && cat.isActive === false) continue;
         const slugLower = (cat.slug || '').toLowerCase();
         const nameLower = (cat.name || '').toLowerCase();
         if (
@@ -244,7 +257,7 @@ export const CategoriesPage: React.FC = () => {
       }
     }
     return tabs;
-  }, [apiCategories]);
+  }, [apiCategories, availableOnly]);
 
   const updateScrollButtons = useCallback(() => {
     const el = scrollContainerRef.current;
@@ -341,52 +354,6 @@ export const CategoriesPage: React.FC = () => {
     };
   }, [updateScrollButtons]);
 
-  // Recalculate button states when merged category tabs change
-  useEffect(() => {
-    const rafId = requestAnimationFrame(() => {
-      updateScrollButtons();
-    });
-    return () => cancelAnimationFrame(rafId);
-  }, [categoryTabs, updateScrollButtons]);
-
-  // Smoothly scroll the selected category pill horizontally into view without vertical page scrolling
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-
-    const activeTab = categoryTabs.find(
-      (tab) =>
-        selectedCategory.toLowerCase() === tab.id.toLowerCase() ||
-        selectedCategory.toLowerCase() === tab.name.toLowerCase() ||
-        (tab.id === 'all' && (!selectedCategory || selectedCategory === 'all'))
-    );
-    if (!activeTab) return;
-
-    const activeEl = tabButtonRefs.current.get(activeTab.id);
-    if (!activeEl) return;
-
-    const containerRect = container.getBoundingClientRect();
-    const buttonRect = activeEl.getBoundingClientRect();
-    const edgePadding = 16;
-
-    if (buttonRect.left < containerRect.left + edgePadding) {
-      const nextLeft = Math.max(
-        0,
-        container.scrollLeft + (buttonRect.left - (containerRect.left + edgePadding))
-      );
-      arrowTargetRef.current = null;
-      container.scrollTo({ left: nextLeft, behavior: 'smooth' });
-    } else if (buttonRect.right > containerRect.right - edgePadding) {
-      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
-      const nextLeft = Math.min(
-        maxScroll,
-        container.scrollLeft + (buttonRect.right - (containerRect.right - edgePadding))
-      );
-      arrowTargetRef.current = null;
-      container.scrollTo({ left: nextLeft, behavior: 'smooth' });
-    }
-  }, [selectedCategory, categoryTabs]);
-
   const scrollCategories = (direction: 'left' | 'right') => {
     const el = scrollContainerRef.current;
     if (!el) return;
@@ -476,6 +443,7 @@ export const CategoriesPage: React.FC = () => {
               )}?alt=media`
             : undefined),
         source: 'api',
+        isAvailable: s.isActive !== false && s.category?.isActive !== false,
         createdAt: s.createdAt || new Date().toISOString(),
       }));
 
@@ -495,6 +463,7 @@ export const CategoriesPage: React.FC = () => {
       firstEpisodeId: book.chapters[0]?.id,
       audioUrl: book.chapters[0]?.audioUrl,
       source: 'catalog',
+      isAvailable: book.audioAvailable !== false,
       // Generate deterministic created date for sorting
       createdAt: new Date(Date.now() - (COMPLETE_LIBRARY_CATALOG.length - idx) * 86400000).toISOString(),
     }));
@@ -515,7 +484,125 @@ export const CategoriesPage: React.FC = () => {
     return merged;
   }, [apiStoriesData]);
 
-  // Filter and sort according to selected category and search query
+  // Helper to check if a story belongs to a given category tab
+  const storyMatchesCategory = useCallback((story: any, catKey: string) => {
+    const normalizedCat = catKey.trim().toLowerCase();
+    if (!normalizedCat || normalizedCat === 'all' || normalizedCat === 'recently added' || normalizedCat === 'புதிய வரவுகள்') {
+      return true;
+    }
+    const catName = (story.categoryName || '').toLowerCase();
+    const lang = (story.language || '').toLowerCase();
+
+    if (normalizedCat === 'general') {
+      return (
+        catName === 'general' ||
+        catName === 'பொது' ||
+        catName === 'பொதுவானவை' ||
+        (!catName && lang !== 'english')
+      );
+    }
+    if (normalizedCat === 'english' || normalizedCat === 'english audiobooks') {
+      return lang === 'english' || catName.includes('english') || catName === 'ஆங்கிலம்';
+    }
+    if (normalizedCat === 'mythology' || normalizedCat === 'புராணங்கள்') {
+      return catName.includes('mythology') || catName.includes('புராண');
+    }
+    if (normalizedCat === 'biography' || normalizedCat === 'வாழ்க்கை வரலாறு') {
+      return catName.includes('biography') || catName.includes('வரலாறு');
+    }
+    if (normalizedCat === 'literature' || normalizedCat === 'இலக்கியம்') {
+      return catName.includes('literature') || catName.includes('இலக்கிய');
+    }
+    if (
+      normalizedCat === 'self help' ||
+      normalizedCat === 'சுயமுன்னேற்றம்' ||
+      normalizedCat === 'motivation'
+    ) {
+      return (
+        catName.includes('self help') ||
+        catName.includes('motivation') ||
+        catName.includes('சுயமுன்னேற்றம்')
+      );
+    }
+    return catName.includes(normalizedCat);
+  }, []);
+
+  // Filter category tabs based on "Available Categories Only"
+  const categoryTabs = useMemo(() => {
+    if (!availableOnly) return allCategoryTabs;
+    return allCategoryTabs.filter((tab) => {
+      const idLower = tab.id.toLowerCase();
+      const nameLower = tab.name.toLowerCase();
+      if (idLower === 'all') return true;
+      if (inactiveCategoryKeys.has(idLower) || inactiveCategoryKeys.has(nameLower)) {
+        return false;
+      }
+      return mappedCatalog.some(
+        (story) => story.isAvailable !== false && storyMatchesCategory(story, tab.id)
+      );
+    });
+  }, [allCategoryTabs, availableOnly, inactiveCategoryKeys, mappedCatalog, storyMatchesCategory]);
+
+  // Reset selectedCategory to 'all' if it becomes unavailable when filter is enabled
+  useEffect(() => {
+    if (!availableOnly) return;
+    const stillVisible = categoryTabs.some(
+      (t) =>
+        t.id.toLowerCase() === selectedCategory.toLowerCase() ||
+        t.name.toLowerCase() === selectedCategory.toLowerCase()
+    );
+    if (!stillVisible && selectedCategory !== 'all') {
+      setSelectedCategory('all');
+    }
+  }, [availableOnly, categoryTabs, selectedCategory]);
+
+  // Recalculate button states when merged category tabs change
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      updateScrollButtons();
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [categoryTabs, updateScrollButtons]);
+
+  // Smoothly scroll the selected category pill horizontally into view without vertical page scrolling
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const activeTab = categoryTabs.find(
+      (tab) =>
+        selectedCategory.toLowerCase() === tab.id.toLowerCase() ||
+        selectedCategory.toLowerCase() === tab.name.toLowerCase() ||
+        (tab.id === 'all' && (!selectedCategory || selectedCategory === 'all'))
+    );
+    if (!activeTab) return;
+
+    const activeEl = tabButtonRefs.current.get(activeTab.id);
+    if (!activeEl) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const buttonRect = activeEl.getBoundingClientRect();
+    const edgePadding = 16;
+
+    if (buttonRect.left < containerRect.left + edgePadding) {
+      const nextLeft = Math.max(
+        0,
+        container.scrollLeft + (buttonRect.left - (containerRect.left + edgePadding))
+      );
+      arrowTargetRef.current = null;
+      container.scrollTo({ left: nextLeft, behavior: 'smooth' });
+    } else if (buttonRect.right > containerRect.right - edgePadding) {
+      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+      const nextLeft = Math.min(
+        maxScroll,
+        container.scrollLeft + (buttonRect.right - (containerRect.right - edgePadding))
+      );
+      arrowTargetRef.current = null;
+      container.scrollTo({ left: nextLeft, behavior: 'smooth' });
+    }
+  }, [selectedCategory, categoryTabs]);
+
+  // Filter and sort according to selected category, search query, and availability
   const filteredStories = useMemo(() => {
     const normalizedCat = selectedCategory.trim().toLowerCase();
     const query = debouncedQuery.trim().toLowerCase();
@@ -526,49 +613,17 @@ export const CategoriesPage: React.FC = () => {
         return false;
       }
 
-      // Category filter matching
-      if (normalizedCat && normalizedCat !== 'all') {
-        const catName = (story.categoryName || '').toLowerCase();
-        const lang = (story.language || '').toLowerCase();
-
-        if (normalizedCat === 'general') {
-          const isGeneral =
-            catName === 'general' ||
-            catName === 'பொது' ||
-            catName === 'பொதுவானவை' ||
-            (!catName && lang !== 'english');
-          if (!isGeneral) return false;
-        } else if (normalizedCat === 'english' || normalizedCat === 'english audiobooks') {
-          const isEnglish =
-            lang === 'english' ||
-            catName.includes('english') ||
-            catName === 'ஆங்கிலம்';
-          if (!isEnglish) return false;
-        } else if (normalizedCat === 'mythology' || normalizedCat === 'புராணங்கள்') {
-          const isMythology = catName.includes('mythology') || catName.includes('புராண');
-          if (!isMythology) return false;
-        } else if (normalizedCat === 'biography' || normalizedCat === 'வாழ்க்கை வரலாறு') {
-          const isBio = catName.includes('biography') || catName.includes('வரலாறு');
-          if (!isBio) return false;
-        } else if (normalizedCat === 'literature' || normalizedCat === 'இலக்கியம்') {
-          const isLit = catName.includes('literature') || catName.includes('இலக்கிய');
-          if (!isLit) return false;
-        } else if (
-          normalizedCat === 'self help' ||
-          normalizedCat === 'சுயமுன்னேற்றம்' ||
-          normalizedCat === 'motivation'
-        ) {
-          const isSelfHelp =
-            catName.includes('self help') ||
-            catName.includes('motivation') ||
-            catName.includes('சுயமுன்னேற்றம்');
-          if (!isSelfHelp) return false;
-        } else if (normalizedCat === 'recently added' || normalizedCat === 'புதிய வரவுகள்') {
-          // Handled in sorting below
-        } else {
-          // Custom category match
-          if (!catName.includes(normalizedCat)) return false;
+      // Available Categories Only filter
+      if (availableOnly) {
+        const catLower = (story.categoryName || '').toLowerCase();
+        if (story.isAvailable === false || inactiveCategoryKeys.has(catLower)) {
+          return false;
         }
+      }
+
+      // Category filter matching
+      if (normalizedCat && normalizedCat !== 'all' && !storyMatchesCategory(story, normalizedCat)) {
+        return false;
       }
 
       // Search filter matching
@@ -592,10 +647,7 @@ export const CategoriesPage: React.FC = () => {
     }
 
     return list;
-  }, [mappedCatalog, selectedCategory, debouncedQuery]);
-
-  const visibleStories = filteredStories.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredStories.length;
+  }, [mappedCatalog, selectedCategory, debouncedQuery, availableOnly, inactiveCategoryKeys, storyMatchesCategory]);
 
   return (
     <div
@@ -618,31 +670,42 @@ export const CategoriesPage: React.FC = () => {
               அனைத்து தமிழ் மற்றும் ஆங்கில ஆடியோ கதைகளையும் வகை வாரியாகக் கேட்டு மகிழுங்கள்.
             </p>
           </div>
-          <span className="text-xs font-bold px-3 py-1 rounded-full bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] text-[#064E3B] dark:text-[#A7F3D0] self-start sm:self-auto shrink-0 shadow-sm">
-            {filteredStories.length} கதைகள் உள்ளன
-          </span>
         </div>
       </div>
 
-      {/* Search Input Bar */}
-      <div className="relative max-w-md w-full">
-        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#064E3B]/60 dark:text-emerald-300/60" />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={handleSearchChange}
-          placeholder="கதை தலைப்பு அல்லது எழுத்தாளர் பெயர் தேடுக..."
-          className="w-full pl-10 pr-9 py-2.5 rounded-full bg-white dark:bg-[#073224] border border-[#DDD5C0] dark:border-[#0E4738] focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/20 text-xs sm:text-sm text-stone-800 dark:text-stone-100 placeholder:text-stone-400 outline-none transition-all shadow-sm"
-        />
-        {searchQuery && (
-          <button
-            onClick={clearSearch}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 p-0.5"
-            aria-label="Clear search"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
+      {/* Search & Available Categories Only Filter Section */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative max-w-md w-full">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#064E3B]/60 dark:text-emerald-300/60" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={handleSearchChange}
+            placeholder="கதை தலைப்பு அல்லது எழுத்தாளர் பெயர் தேடுக..."
+            className="w-full pl-10 pr-9 py-2.5 rounded-full bg-white dark:bg-[#073224] border border-[#DDD5C0] dark:border-[#0E4738] focus:border-[#064E3B] focus:ring-2 focus:ring-[#064E3B]/20 text-xs sm:text-sm text-stone-800 dark:text-stone-100 placeholder:text-stone-400 outline-none transition-all shadow-sm"
+          />
+          {searchQuery && (
+            <button
+              onClick={clearSearch}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 p-0.5"
+              aria-label="Clear search"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        <label className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-white dark:bg-[#073224] border border-[#DDD5C0] dark:border-[#0E4738] shadow-sm cursor-pointer select-none self-start sm:self-auto">
+          <input
+            type="checkbox"
+            checked={availableOnly}
+            onChange={(e) => setAvailableOnly(e.target.checked)}
+            className="w-4 h-4 rounded border-[#064E3B]/40 text-[#064E3B] focus:ring-[#064E3B] accent-[#064E3B] cursor-pointer"
+          />
+          <span className="text-xs sm:text-sm font-semibold text-[#064E3B] dark:text-[#A7F3D0]">
+            Available Categories Only
+          </span>
+        </label>
       </div>
 
       {/* Category Pills Bar (Horizontal Scrollable with Left/Right Arrows) */}
@@ -771,7 +834,7 @@ export const CategoriesPage: React.FC = () => {
       ) : (
         <div className="space-y-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            {visibleStories.map((story) => (
+            {filteredStories.map((story) => (
               <StoryCard
                 key={story.id}
                 id={story.id}
@@ -788,18 +851,6 @@ export const CategoriesPage: React.FC = () => {
               />
             ))}
           </div>
-
-          {/* Load More Button */}
-          {hasMore && (
-            <div className="flex justify-center pt-4">
-              <button
-                onClick={() => setVisibleCount((prev) => prev + 12)}
-                className="px-6 py-2.5 rounded-full bg-white dark:bg-[#073224] border-2 border-[#064E3B] text-[#064E3B] dark:text-[#A7F3D0] hover:bg-[#064E3B] hover:text-white font-bold text-xs sm:text-sm shadow-sm transition-all hover:scale-105 active:scale-95"
-              >
-                மேலும் கதைகளைக் காட்டு (Load More Stories - {filteredStories.length - visibleCount} remaining)
-              </button>
-            </div>
-          )}
         </div>
       )}
     </div>

@@ -51,6 +51,8 @@ const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage').then((m) =
 const HelpSupportPage = lazyWithRetry(() => import('./pages/HelpSupportPage').then((m) => ({ default: m.HelpSupportPage })));
 const PrivacyPolicyPage = lazyWithRetry(() => import('./pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 const TermsConditionsPage = lazyWithRetry(() => import('./pages/TermsConditionsPage').then((m) => ({ default: m.TermsConditionsPage })));
+const CopyrightPolicyPage = lazyWithRetry(() => import('./pages/CopyrightPolicyPage').then((m) => ({ default: m.CopyrightPolicyPage })));
+const DisclaimerPage = lazyWithRetry(() => import('./pages/DisclaimerPage').then((m) => ({ default: m.DisclaimerPage })));
 const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 const RouteLoadingFallback = () => (
@@ -85,6 +87,7 @@ const AppContent: React.FC = () => {
   const { currentTrack } = usePlayer();
   const isDedicatedPlayerPage = location.pathname === '/player';
   const isHomePage = location.pathname === '/' || location.pathname === '/home';
+  const showFooter = isHomePage || location.pathname === '/contact';
   const isAuthPage =
     location.pathname === '/login' ||
     location.pathname === '/register' ||
@@ -127,6 +130,8 @@ const AppContent: React.FC = () => {
               <Route path="/help" element={<HelpSupportPage />} />
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsConditionsPage />} />
+              <Route path="/copyright-policy" element={<CopyrightPolicyPage />} />
+              <Route path="/disclaimer" element={<DisclaimerPage />} />
 
               {/* Personal Library & Settings (Protected) */}
               <Route
@@ -200,7 +205,7 @@ const AppContent: React.FC = () => {
       {/* Global Mini Player docked at the bottom (hidden on dedicated player page, home page, and auth pages) */}
       {!isDedicatedPlayerPage && !isHomePage && !isAuthPage && <AudioPlayer />}
 
-      {!isDedicatedPlayerPage && !isAuthPage && <Footer />}
+      {showFooter && <Footer />}
     </div>
   );
 };

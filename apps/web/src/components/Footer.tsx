@@ -4,10 +4,13 @@ import { Heart, ShieldCheck } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
-    <footer id="contact" className="border-t border-[#E3DCBA] dark:border-[#124835] bg-[#F3EFE0] dark:bg-[#022C22] mt-24 pt-16 pb-32 sm:pb-28 md:pb-28 text-[#173D2E] dark:text-[#E8F0E2]">
+    <footer
+      id="contact"
+      className="border-t border-[#E3DCBA] dark:border-[#124835] bg-[#F3EFE0] dark:bg-[#022C22] mt-24 pt-16 pb-32 sm:pb-28 md:pb-28 text-[#173D2E] dark:text-[#E8F0E2]"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-10 mb-12">
-          {/* Brand info */}
+          {/* Left Section – Kathaisolli Branding */}
           <div className="space-y-4 max-w-lg">
             <Link to="/" className="inline-flex items-center gap-3 group">
               <img
@@ -20,7 +23,7 @@ export const Footer: React.FC = () => {
                   Kathaisolli
                 </span>
                 <span className="block text-xs font-semibold font-tamil text-[#166534] dark:text-[#E8F0E2] mt-0.5">
-                  கற்றலின் கேட்டலே நன்று
+                  கதைசொல்லி · கற்றலின் கேட்டலே நன்று
                 </span>
               </div>
             </Link>
@@ -33,35 +36,58 @@ export const Footer: React.FC = () => {
             </div>
           </div>
 
-          {/* Platform info */}
-          <div id="about" className="md:min-w-[220px]">
+          {/* Right Section – SUPPORT & LEGAL */}
+          <div id="about" className="md:min-w-[260px]">
             <h4 className="text-sm font-bold uppercase tracking-wider text-[#064E3B] dark:text-[#A7F3D0] mb-4 font-serif">
-              Support & Legal
+              SUPPORT &amp; LEGAL
             </h4>
             <ul className="space-y-2.5 text-sm font-medium">
               <li>
-                <Link to="/about" className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors">
-                  About Us (எங்களை பற்றி)
+                <Link
+                  to="/about"
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
+                >
+                  About Us (எங்களைப் பற்றி)
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors">
-                  Contact Us (தொடர்புக்கு)
+                <Link
+                  to="/disclaimer"
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
+                >
+                  Disclaimer (பொறுப்புத் துறப்பு)
                 </Link>
               </li>
               <li>
-                <Link to="/help" className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors">
-                  Help & Support (உதவி மையம்)
+                <Link
+                  to="/terms"
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
+                >
+                  Terms &amp; Conditions (விதிமுறைகள் மற்றும் நிபந்தனைகள்)
                 </Link>
               </li>
               <li>
-                <Link to="/privacy" className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors">
-                  Privacy Policy (தனியுரிமை)
+                <Link
+                  to="/copyright-policy"
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
+                >
+                  Copyright Policy (பதிப்புரிமைக் கொள்கை)
                 </Link>
               </li>
               <li>
-                <Link to="/terms" className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors">
-                  Terms of Service (விதிமுறைகள்)
+                <Link
+                  to="/privacy"
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
+                >
+                  Privacy Policy (தனியுரிமைக் கொள்கை)
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/contact"
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
+                >
+                  Contact Us (எங்களைத் தொடர்புகொள்ள)
                 </Link>
               </li>
             </ul>
@@ -79,3 +105,5 @@ export const Footer: React.FC = () => {
     </footer>
   );
 };
+
+export default Footer;

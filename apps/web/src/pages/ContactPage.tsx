@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, MessageSquare, Send, CheckCircle2, AlertCircle, Headphones, MapPin, Sparkles } from 'lucide-react';
+import { Mail, Send, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 
 export const ContactPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -45,52 +45,9 @@ export const ContactPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Contact Details Card */}
-          <div className="space-y-6 md:col-span-1">
-            <div className="bg-white dark:bg-[#083325] p-6 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-md space-y-4">
-              <h3 className="text-lg font-bold font-serif text-[#064E3B] dark:text-[#F8F5E9]">
-                Direct Inquiries
-              </h3>
-              <div className="space-y-3 text-xs sm:text-sm">
-                <div className="flex items-start gap-3">
-                  <Mail className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-1 shrink-0" />
-                  <div>
-                    <p className="font-bold">General & Creator Support</p>
-                    <p className="text-stone-500 dark:text-stone-300">support@kathaisolli.com</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <Headphones className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-1 shrink-0" />
-                  <div>
-                    <p className="font-bold">Audio & Studio Quality</p>
-                    <p className="text-stone-500 dark:text-stone-300">audio@kathaisolli.com</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-1 shrink-0" />
-                  <div>
-                    <p className="font-bold">Headquarters</p>
-                    <p className="text-stone-500 dark:text-stone-300">Chennai, Tamil Nadu, India</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-3xl bg-[#E8F0E2]/60 dark:bg-[#083325]/60 border border-[#064E3B]/20 text-xs space-y-2">
-              <p className="font-bold text-[#064E3B] dark:text-[#A7F3D0] flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4" /> Story Submissions
-              </p>
-              <p className="text-stone-600 dark:text-stone-300 leading-relaxed font-tamil">
-                நீங்கள் ஒரு எழுத்தாளர் அல்லது கதைசொல்லியாக இருந்தால், படைப்பாளர் பிரிவில் பதிவு செய்து உங்கள் கதைகளை வெளியிடலாம்.
-              </p>
-            </div>
-          </div>
-
+        <div className="max-w-2xl mx-auto space-y-6">
           {/* Form */}
-          <div className="md:col-span-2 bg-white dark:bg-[#083325] p-8 sm:p-10 rounded-[32px] border-2 border-[#E3DCBA] dark:border-[#124835] shadow-xl">
+          <div className="bg-white dark:bg-[#083325] p-8 sm:p-10 rounded-[32px] border-2 border-[#E3DCBA] dark:border-[#124835] shadow-xl">
             {submitted ? (
               <div className="text-center py-10 space-y-4">
                 <CheckCircle2 className="w-12 h-12 text-emerald-600 dark:text-emerald-400 mx-auto" />
@@ -190,6 +147,16 @@ export const ContactPage: React.FC = () => {
                 </button>
               </form>
             )}
+          </div>
+
+          {/* Story Submissions */}
+          <div className="p-6 rounded-3xl bg-[#E8F0E2]/60 dark:bg-[#083325]/60 border border-[#064E3B]/20 text-xs sm:text-sm space-y-2">
+            <p className="font-bold text-[#064E3B] dark:text-[#A7F3D0] flex items-center gap-1.5">
+              <Sparkles className="w-4 h-4" /> Story Submissions
+            </p>
+            <p className="text-stone-600 dark:text-stone-300 leading-relaxed font-tamil">
+              நீங்கள் ஒரு எழுத்தாளர் அல்லது கதைசொல்லியாக இருந்தால், படைப்பாளர் பிரிவில் பதிவு செய்து உங்கள் கதைகளை வெளியிடலாம்.
+            </p>
           </div>
         </div>
       </div>

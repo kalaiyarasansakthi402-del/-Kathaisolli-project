@@ -44,3 +44,44 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(6, 78, 59, 0.7);
 }
+
+/* Kathaisolli Premium Vinyl Player Animations */
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes emerald-glow-pulse {
+  0%, 100% {
+    box-shadow: 0 0 24px rgba(0, 200, 120, 0.4), 0 0 56px rgba(6, 78, 59, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 38px rgba(0, 200, 120, 0.7), 0 0 80px rgba(0, 200, 120, 0.35);
+  }
+}
+
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-vinyl-spin {
+  animation: vinyl-spin 14s linear infinite;
+}
+
+.animate-emerald-glow {
+  animation: emerald-glow-pulse 3s ease-in-out infinite;
+}
+
+.animate-eq-bar {
+  animation: eq-bar 0.9s ease-in-out infinite;
+  transform-origin: bottom;
+}
