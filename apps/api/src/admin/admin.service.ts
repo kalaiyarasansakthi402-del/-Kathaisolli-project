@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   ContentStatus,
@@ -14,6 +15,7 @@ import {
 import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
 import { CatalogCacheService } from '../catalog/catalog-cache.service';
+import { FirebaseAdminService } from '../firebase/firebase-admin.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
 import { CreateStoryDto } from './dto/create-story.dto';
@@ -44,6 +46,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly cache?: CatalogCacheService,
+    @Optional() private readonly firebaseAdmin?: FirebaseAdminService,
   ) {}
 
   // ==========================================
@@ -1789,5 +1792,171 @@ export class AdminService {
 
   async getHealthStatus() {
     return this.getSystemHealth();
+  }
+
+  // ==========================================
+  // 10. STORY SUBMISSIONS MODERATION
+  // ==========================================
+  async listStorySubmissions(status?: string) {
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        action: 'STORY_SUBMISSION',
+        targetType: 'StorySubmission',
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 250,
+    });
+
+    const allItems = logs.map((log) => {
+      const d = (log.details as Record<string, any>) || {};
+      return {
+        id: log.targetId || log.id,
+        auditLogId: log.id,
+        userId: log.userId,
+        userName: d.userName || '',
+        email: d.email || '',
+        bookTitle: d.bookTitle || '',
+        authorName: d.authorName || '',
+        narratorName: d.narratorName || null,
+        storagePath: d.storagePath || '',
+        fileName: d.fileName || '',
+        fileSizeBytes: Number(d.fileSizeBytes || 0),
+        contentType: d.contentType || 'application/zip',
+        status: (d.status || 'PENDING_REVIEW') as
+          | 'PENDING_REVIEW'
+          | 'UNDER_REVIEW'
+          | 'APPROVED'
+          | 'REJECTED',
+        agreedToTerms: Boolean(d.agreedToTerms),
+        submittedAt: d.submittedAt || log.createdAt.toISOString(),
+        reviewedAt: d.reviewedAt || null,
+        reviewedById: d.reviewedById || null,
+        reviewNote: d.reviewNote || null,
+        statusHistory: Array.isArray(d.statusHistory) ? d.statusHistory : [],
+      };
+    });
+
+    const stats = {
+      total: allItems.length,
+      pendingReview: allItems.filter((i) => i.status === 'PENDING_REVIEW').length,
+      underReview: allItems.filter((i) => i.status === 'UNDER_REVIEW').length,
+      approved: allItems.filter((i) => i.status === 'APPROVED').length,
+      rejected: allItems.filter((i) => i.status === 'REJECTED').length,
+    };
+
+    const items = allItems.filter(
+      (item) => !status || status === 'ALL' || item.status === status,
+    );
+
+    return { items, total: items.length, stats };
+  }
+
+  async getStorySubmissionDownloadUrl(submissionId: string) {
+    const log = await this.prisma.auditLog.findFirst({
+      where: {
+        action: 'STORY_SUBMISSION',
+        targetType: 'StorySubmission',
+        targetId: submissionId,
+      },
+    });
+    if (!log) {
+      throw new NotFoundException(`Story submission "${submissionId}" not found.`);
+    }
+
+    const d = (log.details as Record<string, any>) || {};
+    const storagePath = String(d.storagePath || '');
+    if (!storagePath.startsWith('submissions/') || !storagePath.toLowerCase().endsWith('.zip')) {
+      throw new BadRequestException('Invalid submission archive path.');
+    }
+
+    const storage = this.firebaseAdmin?.getStorage();
+    if (!storage) {
+      throw new ServiceUnavailableException(
+        'Firebase Admin Storage is not configured on the server to sign private submission URLs.',
+      );
+    }
+
+    const [signedUrl] = await storage
+      .bucket()
+      .file(storagePath)
+      .getSignedUrl({
+        action: 'read',
+        expires: Date.now() + 15 * 60 * 1000,
+      });
+
+    return {
+      url: signedUrl,
+      fileName: d.fileName || 'submission.zip',
+      expiresInSeconds: 900,
+    };
+  }
+
+  async reviewStorySubmission(
+    submissionId: string,
+    status: 'PENDING_REVIEW' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED',
+    reviewNote?: string,
+    actorId?: string,
+  ) {
+    const trimmedNote = reviewNote?.trim() || null;
+    if (status === 'REJECTED' && !trimmedNote) {
+      throw new BadRequestException(
+        'Please provide a rejection reason before rejecting a submission.',
+      );
+    }
+
+    const log = await this.prisma.auditLog.findFirst({
+      where: {
+        action: 'STORY_SUBMISSION',
+        targetType: 'StorySubmission',
+        targetId: submissionId,
+      },
+    });
+    if (!log) {
+      throw new NotFoundException(`Story submission "${submissionId}" not found.`);
+    }
+
+    const existingDetails = (log.details as Record<string, any>) || {};
+    const reviewedAt = new Date().toISOString();
+    const existingHistory = Array.isArray(existingDetails.statusHistory)
+      ? existingDetails.statusHistory
+      : [];
+
+    const nextHistory = [
+      ...existingHistory,
+      {
+        status,
+        reviewedAt,
+        reviewedById: actorId || null,
+        reviewNote: trimmedNote,
+      },
+    ];
+
+    await this.prisma.auditLog.update({
+      where: { id: log.id },
+      data: {
+        details: {
+          ...existingDetails,
+          status,
+          reviewedAt,
+          reviewedById: actorId || null,
+          reviewNote: trimmedNote ?? existingDetails.reviewNote ?? null,
+          statusHistory: nextHistory,
+        },
+      },
+    });
+
+    await this.logActivity(actorId, 'STORY_SUBMISSION_REVIEWED', 'StorySubmission', submissionId, {
+      status,
+      reviewNote: trimmedNote,
+      bookTitle: existingDetails.bookTitle || null,
+    });
+
+    return {
+      success: true,
+      id: submissionId,
+      status,
+      reviewedAt,
+      reviewNote: trimmedNote,
+    };
   }
 }

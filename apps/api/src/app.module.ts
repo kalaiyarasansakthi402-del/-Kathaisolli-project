@@ -12,6 +12,7 @@ import { CatalogService } from './catalog/catalog.service';
 import { CatalogCacheService } from './catalog/catalog-cache.service';
 import { CreatorController } from './creator/creator.controller';
 import { CreatorService } from './creator/creator.service';
+import { SubmissionsController } from './creator/submissions.controller';
 import { FirebaseAdminModule } from './firebase/firebase-admin.module';
 import { FirebaseAuthModule } from './firebase/firebase-auth.module';
 import { LibraryModule } from './library/library.module';
@@ -44,6 +45,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AdminController,
     CatalogController,
     CreatorController,
+    SubmissionsController,
   ],
   providers: [
     CatalogService,

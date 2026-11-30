@@ -23,7 +23,17 @@ export interface AuthContextType {
   logout: () => Promise<void>;
   updateProfile: (data: { displayName?: string; avatarUrl?: string }) => Promise<User>;
   refreshProfile: () => Promise<void>;
-  forgotPassword: (email: string) => Promise<{ success: boolean; message: string; resetToken?: string }>;
+  forgotPassword: (
+    payload:
+      | string
+      | {
+          email: string;
+          username?: string;
+          newPassword?: string;
+          reason?: string;
+          agreedToTerms?: boolean;
+        },
+  ) => Promise<{ success: boolean; message: string; resetToken?: string }>;
   resetPassword: (token: string, newPassword: string) => Promise<{ success: boolean; message: string }>;
   api: KathaisolliApiClient;
 }
@@ -312,8 +322,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Forgot Password
   const forgotPassword = useCallback(
-    async (email: string) => {
-      return api.auth.forgotPassword(email.trim().toLowerCase());
+    async (
+      payload:
+        | string
+        | {
+            email: string;
+            username?: string;
+            newPassword?: string;
+            reason?: string;
+            agreedToTerms?: boolean;
+          },
+    ) => {
+      if (typeof payload === 'string') {
+        return api.auth.forgotPassword(payload.trim().toLowerCase());
+      }
+      return api.auth.forgotPassword({
+        ...payload,
+        email: payload.email.trim().toLowerCase(),
+        username: payload.username?.trim(),
+        reason: payload.reason?.trim(),
+      });
     },
     [api],
   );

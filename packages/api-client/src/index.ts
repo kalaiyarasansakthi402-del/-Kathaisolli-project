@@ -119,10 +119,25 @@ export class KathaisolliApiClient {
     deleteAccount: () =>
       this.client.delete<{ success: boolean }>('/auth/account').then((r) => r.data),
 
-    forgotPassword: (email: string) =>
-      this.client
-        .post<{ success: boolean; message: string; resetToken?: string }>('/auth/forgot-password', { email })
-        .then((r) => r.data),
+    forgotPassword: (
+      payload:
+        | string
+        | {
+            email: string;
+            username?: string;
+            newPassword?: string;
+            reason?: string;
+            agreedToTerms?: boolean;
+          },
+    ) => {
+      const body = typeof payload === 'string' ? { email: payload } : payload;
+      return this.client
+        .post<{ success: boolean; message: string; resetToken?: string }>(
+          '/auth/forgot-password',
+          body,
+        )
+        .then((r) => r.data);
+    },
 
     resetPassword: (data: { token: string; newPassword: string }) =>
       this.client
@@ -425,6 +440,70 @@ export class KathaisolliApiClient {
     deleteUser: (id: string) =>
       this.client
         .delete<{ success: boolean; message: string }>(`/admin/users/${id}`)
+        .then((r) => r.data),
+
+    listStorySubmissions: (status?: string) =>
+      this.client
+        .get<{
+          items: any[];
+          total: number;
+          stats: {
+            total: number;
+            pendingReview: number;
+            underReview: number;
+            approved: number;
+            rejected: number;
+          };
+        }>('/admin/submissions', {
+          params: status ? { status } : undefined,
+        })
+        .then((r) => r.data),
+
+    getStorySubmissionDownloadUrl: (id: string) =>
+      this.client
+        .get<{ url: string; fileName: string; expiresInSeconds: number }>(
+          `/admin/submissions/${id}/download`,
+        )
+        .then((r) => r.data),
+
+    reviewStorySubmission: (
+      id: string,
+      data: {
+        status: 'PENDING_REVIEW' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+        reviewNote?: string;
+      },
+    ) =>
+      this.client
+        .patch<{
+          success: boolean;
+          id: string;
+          status: 'PENDING_REVIEW' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
+          reviewedAt: string;
+          reviewNote: string | null;
+        }>(`/admin/submissions/${id}/review`, data)
+        .then((r) => r.data),
+  };
+
+  // --- Story Submissions ---
+  submissions = {
+    submit: (data: {
+      userName: string;
+      email: string;
+      bookTitle: string;
+      authorName: string;
+      narratorName?: string;
+      storagePath: string;
+      fileName: string;
+      fileSizeBytes: number;
+      contentType: string;
+      agreedToTerms: boolean;
+    }) =>
+      this.client
+        .post<{
+          success: boolean;
+          submission: { id: string; status: 'PENDING_REVIEW'; submittedAt: string };
+          message: string;
+        }>('/submissions', data)
         .then((r) => r.data),
   };
 

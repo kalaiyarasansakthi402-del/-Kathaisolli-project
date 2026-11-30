@@ -13,6 +13,7 @@ import {
   LogOut,
   X,
   PlusCircle,
+  Inbox,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
@@ -102,6 +103,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
       sublabel: 'வகைப்பாடுகள்',
       icon: Layers,
       allowed: permissions.canManageCategories,
+      end: true,
+    },
+    {
+      to: '/admin/submissions',
+      label: 'Story Submissions',
+      sublabel: 'கதை சமர்ப்பிப்புகள்',
+      icon: Inbox,
+      allowed: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
       end: true,
     },
     {

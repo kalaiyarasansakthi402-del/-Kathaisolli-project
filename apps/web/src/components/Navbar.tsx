@@ -123,7 +123,7 @@ export const Navbar: React.FC = () => {
               </span>
             </div>
             <span className="block text-[9.5px] min-[375px]:text-[10px] sm:text-xs font-semibold font-tamil tracking-normal text-[#166534] dark:text-[#A7F3D0] truncate">
-              கற்றலின் கேட்டலே நன்று
+              “கற்றலின் கேட்டலே நன்று”
             </span>
           </div>
         </Link>

@@ -46,6 +46,9 @@ export const HomePage: React.FC = () => {
 
                 {/* 3 Value Proposition Bullets */}
                 <div className="space-y-3 pt-1">
+                  <p className="text-sm sm:text-base font-semibold text-[#FDE047] tracking-wide">
+                    It&apos;s the audiobook library
+                  </p>
                   <div className="flex items-center gap-3 text-sm sm:text-base text-stone-100">
                     <Headphones className="w-5 h-5 text-[#FDE047] flex-shrink-0" />
                     <span>Thousands of Tamil Stories</span>
@@ -125,7 +128,7 @@ export const HomePage: React.FC = () => {
                       alt="Tamil Audiobooks Stack"
                       className="w-full h-48 sm:h-56 object-cover"
                       onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/3.png';
+                        (e.target as HTMLImageElement).src = '/';
                       }}
                     />
                   </div>

@@ -1,4 +1,4 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
@@ -26,6 +26,9 @@ describe('AuthService', () => {
     },
     authSession: {
       updateMany: jest.fn(),
+    },
+    auditLog: {
+      create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
     },
   };
   const jwt = {
@@ -283,6 +286,74 @@ describe('AuthService', () => {
 
       expect(result.success).toBe(true);
       expect(jwt.signAsync).not.toHaveBeenCalled();
+    });
+
+    it('rejects approval-based reset request when agreedToTerms is false', async () => {
+      await expect(
+        service.forgotPassword({
+          email: 'listener@example.com',
+          username: 'listener_01',
+          newPassword: 'NewStrongPassword123',
+          reason: 'Forgot my old password',
+          agreedToTerms: false,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('hashes pending password with argon2id in auditLog without immediately changing user password', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-123',
+        username: 'listener_01',
+        email: 'listener@example.com',
+        disabledAt: null,
+      });
+
+      const result = await service.forgotPassword({
+        email: 'listener@example.com',
+        username: 'LISTENER_01',
+        newPassword: 'NewStrongPassword123',
+        reason: 'Changed phone and lost password',
+        agreedToTerms: true,
+      });
+
+      expect(result.success).toBe(true);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.auditLog.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            userId: 'user-123',
+            action: 'PASSWORD_RESET_REQUESTED',
+            details: expect.objectContaining({
+              reason: 'Changed phone and lost password',
+              pendingPasswordHash: expect.stringMatching(/^\$argon2id\$/),
+              agreedToTerms: true,
+              processingDaysMax: 20,
+            }),
+          }),
+        }),
+      );
+      const createdDetails = prisma.auditLog.create.mock.calls[0][0].data.details;
+      expect(createdDetails.pendingPasswordHash).not.toContain('NewStrongPassword123');
+    });
+
+    it('returns identical success message without auditLog when username does not match', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-123',
+        username: 'listener_01',
+        email: 'listener@example.com',
+        disabledAt: null,
+      });
+
+      const result = await service.forgotPassword({
+        email: 'listener@example.com',
+        username: 'wrong_user',
+        newPassword: 'NewStrongPassword123',
+        reason: 'Testing mismatch',
+        agreedToTerms: true,
+      });
+
+      expect(result.success).toBe(true);
+      expect(prisma.auditLog.create).not.toHaveBeenCalled();
     });
   });
 

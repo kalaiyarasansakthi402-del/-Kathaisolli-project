@@ -494,9 +494,65 @@ export class AuthService {
 
   async forgotPassword(input: ForgotPasswordDto) {
     const normalizedEmail = input.email.trim().toLowerCase();
+    const isApprovalRequest =
+      input.username !== undefined ||
+      input.newPassword !== undefined ||
+      input.reason !== undefined ||
+      input.agreedToTerms !== undefined;
+
+    if (isApprovalRequest) {
+      if (!input.agreedToTerms) {
+        throw new BadRequestException(
+          'You must agree to the 20 working days processing period before submitting.',
+        );
+      }
+      if (!input.username?.trim() || !input.newPassword || !input.reason?.trim()) {
+        throw new BadRequestException(
+          'User Name, Mail-ID, Password, and Reason are all required.',
+        );
+      }
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { email: normalizedEmail },
     });
+
+    if (isApprovalRequest) {
+      const pendingPasswordHash = await argon2.hash(input.newPassword!, {
+        type: argon2.argon2id,
+      });
+
+      const usernameMatches =
+        Boolean(user?.username) &&
+        user!.username!.trim().toLowerCase() === input.username!.trim().toLowerCase();
+
+      if (user && !user.disabledAt && usernameMatches) {
+        try {
+          await this.prisma.auditLog.create({
+            data: {
+              userId: user.id,
+              action: 'PASSWORD_RESET_REQUESTED',
+              targetType: 'User',
+              targetId: user.id,
+              details: {
+                reason: input.reason!.trim(),
+                pendingPasswordHash,
+                agreedToTerms: true,
+                processingDaysMax: 20,
+              },
+            },
+          });
+        } catch {
+          // Graceful fallback if audit log table write is unavailable
+        }
+      }
+
+      return {
+        success: true,
+        message:
+          'Your password reset request has been submitted for review. If your account details match our records, it will be processed within 20 working days.',
+      };
+    }
 
     if (!user || user.disabledAt) {
       return {

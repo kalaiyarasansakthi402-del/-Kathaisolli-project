@@ -44,6 +44,7 @@ const ResetPasswordPage = lazyWithRetry(() => import('./pages/ResetPasswordPage'
 // Content & Community
 const AboutPage = lazyWithRetry(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 const ContactPage = lazyWithRetry(() => import('./pages/ContactPage').then((m) => ({ default: m.ContactPage })));
+const StorySubmissionsPage = lazyWithRetry(() => import('./pages/StorySubmissionsPage').then((m) => ({ default: m.StorySubmissionsPage })));
 const PlaylistsPage = lazyWithRetry(() => import('./pages/PlaylistsPage').then((m) => ({ default: m.PlaylistsPage })));
 const NotificationsPage = lazyWithRetry(() => import('./pages/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
 const SettingsPage = lazyWithRetry(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
@@ -127,6 +128,7 @@ const AppContent: React.FC = () => {
               {/* Informational & Community */}
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
+              <Route path="/story-submissions" element={<StorySubmissionsPage />} />
               <Route path="/help" element={<HelpSupportPage />} />
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsConditionsPage />} />

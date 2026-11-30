@@ -1,6 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { ContentStatus, UserRole } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import type { CreateStorySubmissionDto } from './dto/story-submission.dto';
 
 @Injectable()
 export class CreatorService {
@@ -100,6 +102,61 @@ export class CreatorService {
         title: s.title,
         status: s.status,
       })),
+    };
+  }
+
+  async createStorySubmission(
+    input: CreateStorySubmissionDto,
+    authenticatedUserId: string | null,
+  ) {
+    if (!input.agreedToTerms) {
+      throw new BadRequestException(
+        'You must accept the 30-day review and editorial discretion terms before uploading.',
+      );
+    }
+
+    if (!input.fileName.toLowerCase().endsWith('.zip')) {
+      throw new BadRequestException('Only .zip archive files are permitted.');
+    }
+
+    const submissionId = randomUUID();
+    const submittedAt = new Date().toISOString();
+
+    await this.prisma.auditLog.create({
+      data: {
+        userId: authenticatedUserId,
+        action: 'STORY_SUBMISSION',
+        targetType: 'StorySubmission',
+        targetId: submissionId,
+        details: {
+          id: submissionId,
+          userId: authenticatedUserId,
+          userName: input.userName.trim(),
+          email: input.email.trim().toLowerCase(),
+          bookTitle: input.bookTitle.trim(),
+          authorName: input.authorName.trim(),
+          narratorName: input.narratorName?.trim() || null,
+          storagePath: input.storagePath.trim(),
+          fileName: input.fileName.trim(),
+          fileSizeBytes: input.fileSizeBytes,
+          contentType: input.contentType,
+          status: 'PENDING_REVIEW',
+          agreedToTerms: true,
+          processingDaysMax: 30,
+          submittedAt,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      submission: {
+        id: submissionId,
+        status: 'PENDING_REVIEW' as const,
+        submittedAt,
+      },
+      message:
+        'Your audiobook submission has been received and is pending review by our editorial team.',
     };
   }
 }

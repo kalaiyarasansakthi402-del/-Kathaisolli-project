@@ -23,7 +23,7 @@ export const Footer: React.FC = () => {
                   Kathaisolli
                 </span>
                 <span className="block text-xs font-semibold font-tamil text-[#166534] dark:text-[#E8F0E2] mt-0.5">
-                  கதைசொல்லி · கற்றலின் கேட்டலே நன்று
+                  கதைசொல்லி · “கற்றலின் கேட்டலே நன்று”
                 </span>
               </div>
             </Link>

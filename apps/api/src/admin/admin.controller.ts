@@ -31,6 +31,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
+import { ReviewStorySubmissionDto } from '../creator/dto/story-submission.dto';
 
 @ApiTags('Administration')
 @ApiBearerAuth()
@@ -409,5 +410,39 @@ export class AdminController {
     @CurrentUser() actor: AuthPrincipal,
   ) {
     return this.adminService.deleteUser(id, actor.id);
+  }
+
+  // ==========================================
+  // STORY SUBMISSIONS MODERATION
+  // ==========================================
+  @ApiOperation({ summary: 'List submitted audiobook ZIP packages for review' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @ApiQuery({ name: 'status', required: false, type: String })
+  @Get('submissions')
+  listStorySubmissions(@Query('status') status?: string) {
+    return this.adminService.listStorySubmissions(status);
+  }
+
+  @ApiOperation({ summary: 'Get temporary signed download URL for private submission ZIP' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @Get('submissions/:id/download')
+  getStorySubmissionDownloadUrl(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.adminService.getStorySubmissionDownloadUrl(id);
+  }
+
+  @ApiOperation({ summary: 'Review and update status of a story submission' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @Patch('submissions/:id/review')
+  reviewStorySubmission(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: ReviewStorySubmissionDto,
+    @CurrentUser() actor: AuthPrincipal,
+  ) {
+    return this.adminService.reviewStorySubmission(
+      id,
+      input.status,
+      input.reviewNote,
+      actor.id,
+    );
   }
 }

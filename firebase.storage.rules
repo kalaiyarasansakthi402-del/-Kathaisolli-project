@@ -25,9 +25,31 @@ service firebase.storage {
         );
     }
 
-    match /{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.token.admin == true;
+    // Private Story Submissions ZIPs: Never publicly readable before admin approval.
+    // Writes allow .zip files up to 500MB; reads restricted strictly to admins.
+    match /submissions/{submissionId}/{fileName} {
+      allow read: if request.auth != null
+        && (request.auth.token.admin == true || request.auth.token.role in ['ADMIN', 'SUPER_ADMIN', 'MODERATOR']);
+      allow write: if request.resource != null
+        && request.resource.size < 500 * 1024 * 1024
+        && fileName.matches('.*\\.zip$')
+        && request.resource.contentType in ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'application/octet-stream'];
+    }
+
+    // Root-level public assets (never /users or /submissions)
+    match /{topLevel} {
+      allow read: if !(topLevel in ['users', 'submissions']);
+      allow write: if !(topLevel in ['users', 'submissions'])
+        && request.auth != null
+        && request.auth.token.admin == true;
+    }
+
+    // Public audiobook folders and legacy media paths (strictly excluding private /users and /submissions)
+    match /{topLevel}/{allPaths=**} {
+      allow read: if !(topLevel in ['users', 'submissions']);
+      allow write: if !(topLevel in ['users', 'submissions'])
+        && request.auth != null
+        && request.auth.token.admin == true;
     }
   }
 }

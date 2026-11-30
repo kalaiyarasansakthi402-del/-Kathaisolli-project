@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Mail, Send, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Mail, Send, CheckCircle2, AlertCircle, Sparkles, ArrowRight } from 'lucide-react';
 
 export const ContactPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -150,14 +151,23 @@ export const ContactPage: React.FC = () => {
           </div>
 
           {/* Story Submissions */}
-          <div className="p-6 rounded-3xl bg-[#E8F0E2]/60 dark:bg-[#083325]/60 border border-[#064E3B]/20 text-xs sm:text-sm space-y-2">
-            <p className="font-bold text-[#064E3B] dark:text-[#A7F3D0] flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4" /> Story Submissions
-            </p>
+          <Link
+            to="/story-submissions"
+            className="group block p-6 rounded-3xl bg-[#E8F0E2]/60 dark:bg-[#083325]/60 border border-[#064E3B]/20 hover:border-[#064E3B] hover:bg-[#E8F0E2] dark:hover:bg-[#083325] text-xs sm:text-sm space-y-2.5 transition-all shadow-sm hover:shadow-md cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-bold text-[#064E3B] dark:text-[#A7F3D0] flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4" /> Story Submissions
+              </p>
+              <ArrowRight className="w-4 h-4 text-[#064E3B] dark:text-[#A7F3D0] group-hover:translate-x-1 transition-transform" />
+            </div>
             <p className="text-stone-600 dark:text-stone-300 leading-relaxed font-tamil">
               நீங்கள் ஒரு எழுத்தாளர் அல்லது கதைசொல்லியாக இருந்தால், படைப்பாளர் பிரிவில் பதிவு செய்து உங்கள் கதைகளை வெளியிடலாம்.
             </p>
-          </div>
+            <span className="inline-block text-xs font-bold text-[#064E3B] dark:text-emerald-400 underline underline-offset-2">
+              Submit your audiobook ZIP →
+            </span>
+          </Link>
         </div>
       </div>
     </div>
