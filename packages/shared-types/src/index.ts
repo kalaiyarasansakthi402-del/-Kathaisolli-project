@@ -110,6 +110,9 @@ export interface Category {
   name: string;
   description?: string | null;
   isActive: boolean;
+  storyCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Episode {

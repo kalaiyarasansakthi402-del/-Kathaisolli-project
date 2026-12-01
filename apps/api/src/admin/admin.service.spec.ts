@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -466,5 +466,83 @@ describe('AdminService - Password Reset Requests Approval', () => {
     await expect(
       service.rejectPasswordResetRequest('req-reject-1', 'admin-1'),
     ).rejects.toThrow(ConflictException);
+  });
+});
+
+describe('AdminService - Category Management', () => {
+  const prisma = {
+    category: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    auditLog: {
+      create: jest.fn().mockResolvedValue({ id: 'log-cat' }),
+    },
+  };
+
+  let service: AdminService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        AdminService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+    service = module.get(AdminService);
+  });
+
+  it('rejects duplicate category name (case-insensitive) and duplicate slug on create', async () => {
+    prisma.category.findUnique.mockResolvedValueOnce({ id: 'cat-1', slug: 'general' });
+    await expect(
+      service.createCategory({ name: 'General', slug: 'general', isActive: true }, 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+
+    prisma.category.findUnique.mockResolvedValueOnce(null);
+    prisma.category.findFirst.mockResolvedValueOnce({ id: 'cat-1', name: 'General' });
+    await expect(
+      service.createCategory({ name: 'general', slug: 'general-2', isActive: true }, 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('blocks deleting a category that still has stories', async () => {
+    prisma.category.findUnique.mockResolvedValue({
+      id: 'cat-2',
+      name: 'Folklore',
+      slug: 'folklore',
+      _count: { series: 3 },
+    });
+
+    await expect(service.deleteCategory('cat-2', 'admin-1')).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(prisma.category.delete).not.toHaveBeenCalled();
+  });
+
+  it('updates category active status cleanly', async () => {
+    prisma.category.findUnique.mockResolvedValue({
+      id: 'cat-3',
+      name: 'kalai',
+      slug: 'kalai',
+      isActive: true,
+    });
+    prisma.category.update.mockResolvedValue({
+      id: 'cat-3',
+      name: 'kalai',
+      slug: 'kalai',
+      isActive: false,
+    });
+
+    const res = await service.updateCategory('cat-3', { isActive: false }, 'admin-1');
+    expect(res.isActive).toBe(false);
+    expect(prisma.category.update).toHaveBeenCalledWith({
+      where: { id: 'cat-3' },
+      data: { isActive: false },
+    });
   });
 });

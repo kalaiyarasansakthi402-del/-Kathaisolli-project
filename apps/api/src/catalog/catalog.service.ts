@@ -319,12 +319,39 @@ export class CatalogService {
     const categories = await this.prisma.category.findMany({
       where: { isActive: true },
       orderBy: { name: 'asc' },
-      select: { id: true, slug: true, name: true, description: true },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+        _count: {
+          select: {
+            series: {
+              where: publiclyAccessibleSeries,
+            },
+          },
+        },
+      },
     });
+
+    const mapped = categories.map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      name: c.name,
+      description: c.description,
+      isActive: c.isActive,
+      storyCount: c._count.series,
+      createdAt: c.createdAt,
+      updatedAt: c.updatedAt,
+    }));
+
     if (this.cache) {
-      await this.cache.set(cacheKey, categories, 300);
+      await this.cache.set(cacheKey, mapped, 300);
     }
-    return categories;
+    return mapped;
   }
 
   async listLanguages() {

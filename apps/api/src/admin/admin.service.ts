@@ -1004,17 +1004,27 @@ export class AdminService {
   }
 
   async createCategory(input: CreateCategoryDto, actorId?: string) {
-    const existing = await this.prisma.category.findUnique({
-      where: { slug: input.slug.toLowerCase().trim() },
+    const normalizedSlug = input.slug.toLowerCase().trim();
+    const normalizedName = input.name.trim();
+
+    const existingSlug = await this.prisma.category.findUnique({
+      where: { slug: normalizedSlug },
     });
-    if (existing) {
+    if (existingSlug) {
       throw new ConflictException(`Category slug "${input.slug}" already exists.`);
+    }
+
+    const existingName = await this.prisma.category.findFirst({
+      where: { name: { equals: normalizedName, mode: 'insensitive' } },
+    });
+    if (existingName) {
+      throw new ConflictException(`Category name "${normalizedName}" already exists.`);
     }
 
     const category = await this.prisma.category.create({
       data: {
-        name: input.name.trim(),
-        slug: input.slug.toLowerCase().trim(),
+        name: normalizedName,
+        slug: normalizedSlug,
         description: input.description?.trim(),
         isActive: input.isActive !== undefined ? input.isActive : true,
       },
@@ -1036,17 +1046,30 @@ export class AdminService {
     }
 
     const data: Prisma.CategoryUpdateInput = {};
-    if (input.name !== undefined) data.name = input.name.trim();
+    if (input.name !== undefined) {
+      const normalizedName = input.name.trim();
+      const nameConflict = await this.prisma.category.findFirst({
+        where: {
+          name: { equals: normalizedName, mode: 'insensitive' },
+          id: { not: id },
+        },
+      });
+      if (nameConflict) {
+        throw new ConflictException(`Category name "${normalizedName}" is already in use.`);
+      }
+      data.name = normalizedName;
+    }
     if (input.description !== undefined) data.description = input.description?.trim();
     if (input.isActive !== undefined) data.isActive = input.isActive;
-    if (input.slug !== undefined && input.slug !== existing.slug) {
+    if (input.slug !== undefined && input.slug.toLowerCase().trim() !== existing.slug) {
+      const normalizedSlug = input.slug.toLowerCase().trim();
       const conflict = await this.prisma.category.findUnique({
-        where: { slug: input.slug.toLowerCase().trim() },
+        where: { slug: normalizedSlug },
       });
       if (conflict && conflict.id !== id) {
         throw new ConflictException(`Slug "${input.slug}" is already in use.`);
       }
-      data.slug = input.slug.toLowerCase().trim();
+      data.slug = normalizedSlug;
     }
 
     const updated = await this.prisma.category.update({

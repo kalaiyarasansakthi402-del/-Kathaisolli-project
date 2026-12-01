@@ -21,6 +21,7 @@ export interface CategoryTab {
   id: string;
   name: string;
   tamilName?: string;
+  storyCount?: number;
   icon: React.ReactNode;
 }
 
@@ -144,13 +145,13 @@ export const CategoriesPage: React.FC = () => {
   };
 
   // Live categories from backend database (active categories only)
-  const { data: apiCategories = [] } = useQuery({
+  const { data: apiCategories = [], isLoading: isCategoriesLoading } = useQuery({
     queryKey: ['catalog', 'categories'],
     queryFn: async () => {
       const res = await api.catalog.getCategories();
       return Array.isArray(res) ? res : [];
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30 * 1000,
     retry: 1,
   });
 
@@ -167,7 +168,7 @@ export const CategoriesPage: React.FC = () => {
         pageSize: 100,
       });
     },
-    staleTime: 2 * 60 * 1000,
+    staleTime: 30 * 1000,
     retry: 1,
   });
 
@@ -205,13 +206,14 @@ export const CategoriesPage: React.FC = () => {
     );
   }, []);
 
-  // Build category tabs exclusively from active DB categories that have >= 1 published story
+  // Build category tabs from ALL active DB categories (including 0-story active categories)
   const categoryTabs = useMemo<CategoryTab[]>(() => {
     const tabs: CategoryTab[] = [
       {
         id: 'all',
         name: 'All Stories',
         tamilName: 'அனைத்து கதைகள்',
+        storyCount: liveStories.length,
         icon: <Layers className="w-4 h-4" />,
       },
     ];
@@ -222,18 +224,18 @@ export const CategoriesPage: React.FC = () => {
       const catId = (cat.slug || cat.name || '').toLowerCase();
       if (!catId || seen.has(catId)) continue;
 
-      const hasPublishedStory = liveStories.some(
+      const matchingCount = liveStories.filter(
         (story: any) =>
           storyMatchesCategory(story, catId) ||
           storyMatchesCategory(story, cat.name || '') ||
           storyMatchesCategory(story, cat.id || ''),
-      );
-      if (!hasPublishedStory) continue;
+      ).length;
 
       seen.add(catId);
       tabs.push({
         id: cat.slug || cat.name,
         name: cat.name,
+        storyCount: typeof cat.storyCount === 'number' ? cat.storyCount : matchingCount,
         icon: <BookOpen className="w-4 h-4" />,
       });
     }
@@ -241,18 +243,15 @@ export const CategoriesPage: React.FC = () => {
     return tabs;
   }, [apiCategories, liveStories, storyMatchesCategory]);
 
-  // Reset selectedCategory to 'all' if it is not among active populated tabs
-  useEffect(() => {
-    if (isApiLoading) return;
-    const stillVisible = categoryTabs.some(
-      (t) =>
-        t.id.toLowerCase() === selectedCategory.toLowerCase() ||
-        t.name.toLowerCase() === selectedCategory.toLowerCase(),
+  // Detect if URL/selected category is disabled or does not exist
+  const isSelectedCategoryUnavailable = useMemo(() => {
+    if (isCategoriesLoading || isApiLoading) return false;
+    const normalized = selectedCategory.trim().toLowerCase();
+    if (!normalized || normalized === 'all') return false;
+    return !categoryTabs.some(
+      (t) => t.id.toLowerCase() === normalized || t.name.toLowerCase() === normalized,
     );
-    if (!stillVisible && selectedCategory !== 'all') {
-      setSelectedCategory('all');
-    }
-  }, [categoryTabs, selectedCategory, isApiLoading]);
+  }, [categoryTabs, selectedCategory, isCategoriesLoading, isApiLoading]);
 
   const updateScrollButtons = useCallback(() => {
     const el = scrollContainerRef.current;
@@ -549,6 +548,17 @@ export const CategoriesPage: React.FC = () => {
                       ({tab.tamilName})
                     </span>
                   )}
+                  {typeof tab.storyCount === 'number' && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                        isSelected
+                          ? 'bg-white/20 text-white'
+                          : 'bg-[#E8F0E2] dark:bg-[#083325] text-[#064E3B] dark:text-[#A7F3D0]'
+                      }`}
+                    >
+                      {tab.storyCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -591,8 +601,15 @@ export const CategoriesPage: React.FC = () => {
       )}
 
       {/* Story Cards Grid */}
-      {isApiLoading ? (
+      {isApiLoading || isCategoriesLoading ? (
         <StoryGridSkeleton count={6} />
+      ) : isSelectedCategoryUnavailable ? (
+        <EmptyState
+          title="வகைப்பாடு கிடைக்கவில்லை (Category Unavailable)"
+          description={`"${selectedCategory}" என்ற வகைப்பாடு முடக்கப்பட்டுள்ளது அல்லது தற்போது இல்லை.`}
+          actionLabel="அனைத்து கதைகளையும் பார்க்க (View All Stories)"
+          onAction={() => handleSelectCategory('all')}
+        />
       ) : filteredStories.length === 0 ? (
         <EmptyState
           title="கதைகள் எதுவும் கிடைக்கவில்லை (No Stories Found)"

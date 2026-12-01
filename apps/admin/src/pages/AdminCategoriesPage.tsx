@@ -54,6 +54,7 @@ export const AdminCategoriesPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog', 'categories'] });
       setShowModal(false);
     },
     onError: (err: any) => {
@@ -70,6 +71,7 @@ export const AdminCategoriesPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog', 'categories'] });
       setShowModal(false);
     },
     onError: (err: any) => {
@@ -85,6 +87,7 @@ export const AdminCategoriesPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog', 'categories'] });
     },
     onError: (err: any) => {
       alert(
@@ -305,6 +308,28 @@ export const AdminCategoriesPage: React.FC = () => {
 
                 {permissions.canManageCategories && (
                   <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateMutation.mutate({
+                          id: cat.id,
+                          data: { isActive: !cat.isActive },
+                        })
+                      }
+                      disabled={updateMutation.isPending}
+                      className={`p-1.5 rounded-xl border transition-colors shadow-sm ${
+                        cat.isActive
+                          ? 'border-emerald-200 bg-emerald-50 text-[#064E3B] hover:bg-emerald-100'
+                          : 'border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100'
+                      }`}
+                      title={cat.isActive ? 'முடக்கு (Disable Category)' : 'செயல்படுத்து (Activate Category)'}
+                    >
+                      {cat.isActive ? (
+                        <ToggleRight className="w-4 h-4" />
+                      ) : (
+                        <ToggleLeft className="w-4 h-4" />
+                      )}
+                    </button>
                     <button
                       onClick={() => openEditModal(cat)}
                       className="p-1.5 rounded-xl border border-gray-200 hover:bg-gray-100 text-gray-600 transition-colors shadow-sm"
