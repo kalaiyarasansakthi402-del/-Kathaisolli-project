@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   ContentStatus,
+  NotificationType,
   Prisma,
   UserRole,
 } from '@prisma/client';
@@ -1957,6 +1958,249 @@ export class AdminService {
       status,
       reviewedAt,
       reviewNote: trimmedNote,
+    };
+  }
+
+  // ==========================================
+  // 11. PASSWORD RESET REQUESTS APPROVAL
+  // ==========================================
+  async listPasswordResetRequests(status?: string) {
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        action: 'PASSWORD_RESET_REQUESTED',
+        targetType: 'User',
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            email: true,
+            displayName: true,
+            isActive: true,
+            disabledAt: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 250,
+    });
+
+    const allItems = logs.map((log: any) => {
+      const d = (log.details as Record<string, any>) || {};
+      const rawStatus = String(d.status || 'PENDING').toUpperCase();
+      const normalizedStatus = (
+        rawStatus === 'APPROVED' || rawStatus === 'REJECTED' ? rawStatus : 'PENDING'
+      ) as 'PENDING' | 'APPROVED' | 'REJECTED';
+
+      return {
+        id: log.id,
+        userId: log.userId || log.targetId || null,
+        username: String(d.username || log.user?.username || '—'),
+        email: String(d.email || log.user?.email || '—'),
+        displayName: log.user?.displayName || null,
+        reason: String(d.reason || ''),
+        status: normalizedStatus,
+        requestedAt: d.requestedAt || log.createdAt.toISOString(),
+        reviewedAt: d.reviewedAt || null,
+        reviewedById: d.reviewedById || null,
+        reviewNote: d.reviewNote || null,
+      };
+    });
+
+    const stats = {
+      total: allItems.length,
+      pending: allItems.filter((i) => i.status === 'PENDING').length,
+      approved: allItems.filter((i) => i.status === 'APPROVED').length,
+      rejected: allItems.filter((i) => i.status === 'REJECTED').length,
+    };
+
+    const normalizedFilter = status ? status.trim().toUpperCase() : 'ALL';
+    const items = allItems.filter(
+      (item) => !normalizedFilter || normalizedFilter === 'ALL' || item.status === normalizedFilter,
+    );
+
+    return { items, total: items.length, stats };
+  }
+
+  async approvePasswordResetRequest(
+    requestId: string,
+    actorId: string,
+    reviewNote?: string,
+  ) {
+    const log = await this.prisma.auditLog.findFirst({
+      where: {
+        id: requestId,
+        action: 'PASSWORD_RESET_REQUESTED',
+        targetType: 'User',
+      },
+    });
+    if (!log) {
+      throw new NotFoundException(`Password reset request "${requestId}" not found.`);
+    }
+
+    const existingDetails = (log.details as Record<string, any>) || {};
+    const currentStatus = String(existingDetails.status || 'PENDING').toUpperCase();
+    if (currentStatus === 'APPROVED' || currentStatus === 'REJECTED') {
+      throw new ConflictException('This password reset request has already been processed.');
+    }
+
+    const pendingPasswordHash = existingDetails.pendingPasswordHash;
+    if (typeof pendingPasswordHash !== 'string' || !pendingPasswordHash.startsWith('$argon2')) {
+      throw new BadRequestException('Pending password hash is missing or invalid.');
+    }
+
+    const targetUserId = log.userId || log.targetId;
+    if (!targetUserId) {
+      throw new NotFoundException('Associated user account was not found.');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+    });
+    if (!user || user.disabledAt || user.isActive === false) {
+      throw new NotFoundException('User account is inactive or unavailable.');
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash: pendingPasswordHash },
+    });
+
+    try {
+      await this.prisma.authSession.deleteMany({
+        where: { userId: user.id },
+      });
+    } catch {
+      // Graceful fallback if auth session cleanup is unavailable
+    }
+
+    const reviewedAt = new Date().toISOString();
+    const trimmedNote = reviewNote?.trim() || null;
+    const { pendingPasswordHash: _scrubbed, ...safeDetails } = existingDetails;
+
+    await this.prisma.auditLog.update({
+      where: { id: log.id },
+      data: {
+        details: {
+          ...safeDetails,
+          status: 'APPROVED',
+          reviewedAt,
+          approvedAt: reviewedAt,
+          reviewedById: actorId,
+          reviewNote: trimmedNote,
+        },
+      },
+    });
+
+    try {
+      if ((this.prisma as any).notification?.create) {
+        await this.prisma.notification.create({
+          data: {
+            userId: user.id,
+            title: 'Password Reset Approved',
+            body: 'Your password reset request has been approved by an administrator. You can now log in with your new password.',
+            type: NotificationType.SYSTEM,
+            data: { requestId: log.id, status: 'APPROVED' },
+          },
+        });
+      }
+    } catch {
+      // Notification failure must not break password approval
+    }
+
+    await this.logActivity(actorId, 'PASSWORD_RESET_APPROVED', 'User', user.id, {
+      requestId: log.id,
+      username: user.username,
+      email: user.email,
+      reviewNote: trimmedNote,
+    });
+
+    return {
+      success: true,
+      id: log.id,
+      status: 'APPROVED' as const,
+      reviewedAt,
+      reviewNote: trimmedNote,
+      message: 'Password reset request approved. The user can now log in with their new password.',
+    };
+  }
+
+  async rejectPasswordResetRequest(
+    requestId: string,
+    actorId: string,
+    reviewNote?: string,
+  ) {
+    const log = await this.prisma.auditLog.findFirst({
+      where: {
+        id: requestId,
+        action: 'PASSWORD_RESET_REQUESTED',
+        targetType: 'User',
+      },
+    });
+    if (!log) {
+      throw new NotFoundException(`Password reset request "${requestId}" not found.`);
+    }
+
+    const existingDetails = (log.details as Record<string, any>) || {};
+    const currentStatus = String(existingDetails.status || 'PENDING').toUpperCase();
+    if (currentStatus === 'APPROVED' || currentStatus === 'REJECTED') {
+      throw new ConflictException('This password reset request has already been processed.');
+    }
+
+    const reviewedAt = new Date().toISOString();
+    const trimmedNote = reviewNote?.trim() || null;
+    const { pendingPasswordHash: _scrubbed, ...safeDetails } = existingDetails;
+
+    await this.prisma.auditLog.update({
+      where: { id: log.id },
+      data: {
+        details: {
+          ...safeDetails,
+          status: 'REJECTED',
+          reviewedAt,
+          rejectedAt: reviewedAt,
+          reviewedById: actorId,
+          reviewNote: trimmedNote,
+        },
+      },
+    });
+
+    const targetUserId = log.userId || log.targetId;
+    if (targetUserId) {
+      try {
+        if ((this.prisma as any).notification?.create) {
+          await this.prisma.notification.create({
+            data: {
+              userId: targetUserId,
+              title: 'Password Reset Request Rejected',
+              body: trimmedNote
+                ? `Your password reset request was rejected (${trimmedNote}). Your existing password remains unchanged.`
+                : 'Your password reset request was rejected by an administrator. Your existing password remains unchanged.',
+              type: NotificationType.SYSTEM,
+              data: { requestId: log.id, status: 'REJECTED' },
+            },
+          });
+        }
+      } catch {
+        // Notification failure must not break rejection flow
+      }
+    }
+
+    await this.logActivity(actorId, 'PASSWORD_RESET_REJECTED', 'User', targetUserId || undefined, {
+      requestId: log.id,
+      username: existingDetails.username || null,
+      email: existingDetails.email || null,
+      reviewNote: trimmedNote,
+    });
+
+    return {
+      success: true,
+      id: log.id,
+      status: 'REJECTED' as const,
+      reviewedAt,
+      reviewNote: trimmedNote,
+      message: 'Password reset request rejected. Existing password remains unchanged.',
     };
   }
 }

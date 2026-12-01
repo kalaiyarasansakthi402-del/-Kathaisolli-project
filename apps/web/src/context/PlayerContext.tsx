@@ -390,6 +390,36 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     audio.preload = 'metadata';
     audioRef.current = audio;
 
+    // Hydrate audio source & saved position for persisted currentTrack on initial mount
+    const initialTrack = currentTrackRef.current;
+    if (initialTrack) {
+      const initialRawUrl = initialTrack.audioUrl || initialTrack.downloadUrl;
+      const savedProg = getProgress(initialTrack.episodeId);
+      const savedPos = savedProg?.positionSec && savedProg.positionSec > 0 ? savedProg.positionSec : 0;
+      if (savedPos > 0) {
+        setCurrentTime(savedPos);
+      }
+      if (initialRawUrl) {
+        const resolved = resolveAudioPlaybackUrl(
+          initialRawUrl,
+          initialTrack.title || initialTrack.seriesTitle,
+          initialTrack.episodeId,
+        );
+        audio.src = resolved;
+        if (savedPos > 0) {
+          const restoreOnce = () => {
+            try {
+              if (audio.currentTime === 0 && isFinite(audio.duration) && savedPos < audio.duration) {
+                audio.currentTime = savedPos;
+              }
+            } catch {}
+            audio.removeEventListener('loadedmetadata', restoreOnce);
+          };
+          audio.addEventListener('loadedmetadata', restoreOnce);
+        }
+      }
+    }
+
     const onTimeUpdate = () => {
       setCurrentTime(audio.currentTime);
       if (isFinite(audio.duration) && audio.duration > 0) {
@@ -908,14 +938,37 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, []);
 
   const togglePlay = () => {
-    if (!audioRef.current) return;
+    const audio = audioRef.current;
+    if (!audio) return;
     if (isPlaying) {
-      audioRef.current.pause();
-    } else {
-      audioRef.current.play().catch((err) => {
-        console.error('[Player] Toggle play error:', err);
-      });
+      audio.pause();
+      return;
     }
+
+    if (!audio.currentSrc && !audio.src) {
+      if (currentTrackRef.current) {
+        void playEpisode(currentTrackRef.current, currentTrackRef.current.seriesId);
+      }
+      return;
+    }
+
+    setIsBuffering(true);
+    audio.play().catch((err) => {
+      setIsBuffering(false);
+      setIsPlaying(false);
+      if (err?.name !== 'AbortError') {
+        console.error('[Player] Toggle play error:', err);
+        if (err?.name === 'NotSupportedError' && currentTrackRef.current) {
+          void playEpisode(currentTrackRef.current, currentTrackRef.current.seriesId);
+          return;
+        }
+        setPlaybackError(
+          err?.name === 'NotAllowedError'
+            ? 'உலாவி ஆடியோ இயக்கத்தைத் தடுத்துள்ளது. மீண்டும் Play பொத்தானை அழுத்தவும்.'
+            : 'ஆடியோ இயக்க முடியவில்லை (Unable to start playback).',
+        );
+      }
+    });
   };
 
   const pause = () => audioRef.current?.pause();
@@ -936,7 +989,22 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIsFullPlayerOpen(false);
   }, []);
 
-  const resume = () => audioRef.current?.play().catch(console.error);
+  const resume = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!audio.currentSrc && !audio.src) {
+      if (currentTrackRef.current) {
+        void playEpisode(currentTrackRef.current, currentTrackRef.current.seriesId);
+      }
+      return;
+    }
+    audio.play().catch((err) => {
+      setIsPlaying(false);
+      if (err?.name !== 'AbortError') {
+        setPlaybackError('ஆடியோ இயக்க முடியவில்லை (Could not resume playback).');
+      }
+    });
+  };
   const play = resume;
 
   const seek = (seconds: number) => {

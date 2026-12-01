@@ -15,6 +15,7 @@ import {
   Gauge,
   RotateCcw,
   RotateCw,
+  X,
 } from 'lucide-react';
 import { formatDuration } from '@kathaisolli/shared-utils';
 import { usePlayer } from '../context/PlayerContext';
@@ -45,6 +46,7 @@ export const AudioPlayer: React.FC = () => {
     closeFullPlayer,
     toggleCollapse,
     clearError,
+    stop,
     // Queue & Audio Navigation Controls
     playNext,
     playPrevious,
@@ -168,6 +170,16 @@ export const AudioPlayer: React.FC = () => {
               >
                 <ChevronUp className="w-4 h-4" />
               </button>
+
+              <button
+                type="button"
+                onClick={stop}
+                className="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow transition-colors"
+                title="பிளேயரை மூடு (Close player)"
+                aria-label="Close player"
+              >
+                <X className="w-3.5 h-3.5 stroke-[2.5]" />
+              </button>
             </div>
           </div>
         </aside>
@@ -179,6 +191,16 @@ export const AudioPlayer: React.FC = () => {
           aria-label="Audio player dock"
           className="fixed bottom-0 left-0 right-0 z-40 bg-[#073224] text-white border-t border-[#0F4738] shadow-2xl transition-all"
         >
+          {/* Floating Red Close Button at Top-Right Corner */}
+          <button
+            type="button"
+            onClick={stop}
+            aria-label="Close audio player"
+            title="பிளேயரை மூடு (Close player)"
+            className="absolute -top-3.5 right-3 z-50 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-lg border-2 border-[#FAF7EE] dark:border-[#03261C] flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
+          >
+            <X className="w-4 h-4 stroke-[2.5]" />
+          </button>
           {/* Top edge scrubber progress bar - always interactive */}
           <div
             className="w-full h-1 bg-[#144738] cursor-pointer group"

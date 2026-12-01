@@ -52,6 +52,7 @@ const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage').then((m) =
 const HelpSupportPage = lazyWithRetry(() => import('./pages/HelpSupportPage').then((m) => ({ default: m.HelpSupportPage })));
 const PrivacyPolicyPage = lazyWithRetry(() => import('./pages/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 const TermsConditionsPage = lazyWithRetry(() => import('./pages/TermsConditionsPage').then((m) => ({ default: m.TermsConditionsPage })));
+const UserAgreementPage = lazyWithRetry(() => import('./pages/UserAgreementPage').then((m) => ({ default: m.UserAgreementPage })));
 const CopyrightPolicyPage = lazyWithRetry(() => import('./pages/CopyrightPolicyPage').then((m) => ({ default: m.CopyrightPolicyPage })));
 const DisclaimerPage = lazyWithRetry(() => import('./pages/DisclaimerPage').then((m) => ({ default: m.DisclaimerPage })));
 const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
@@ -132,6 +133,7 @@ const AppContent: React.FC = () => {
               <Route path="/help" element={<HelpSupportPage />} />
               <Route path="/privacy" element={<PrivacyPolicyPage />} />
               <Route path="/terms" element={<TermsConditionsPage />} />
+              <Route path="/user-agreement" element={<UserAgreementPage />} />
               <Route path="/copyright-policy" element={<CopyrightPolicyPage />} />
               <Route path="/disclaimer" element={<DisclaimerPage />} />
 

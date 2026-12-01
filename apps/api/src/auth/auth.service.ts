@@ -175,6 +175,26 @@ export class AuthService {
       }
     }
 
+    if (input.acceptedAgreements) {
+      try {
+        await this.prisma.auditLog.create({
+          data: {
+            userId: user.id,
+            action: 'LEGAL_AGREEMENT_ACCEPTED',
+            targetType: 'User',
+            targetId: user.id,
+            details: {
+              acceptedAgreements: true,
+              agreementVersion: input.agreementVersion || '2026-12-01',
+              acceptedAt: new Date().toISOString(),
+            },
+          },
+        });
+      } catch {
+        // Graceful fallback if audit log table is unavailable
+      }
+    }
+
     const session = await this.createSession({
       id: user.id,
       email: user.email,
@@ -501,7 +521,7 @@ export class AuthService {
       input.agreedToTerms !== undefined;
 
     if (isApprovalRequest) {
-      if (!input.agreedToTerms) {
+      if (input.agreedToTerms === false) {
         throw new BadRequestException(
           'You must agree to the 20 working days processing period before submitting.',
         );
@@ -535,8 +555,15 @@ export class AuthService {
               targetType: 'User',
               targetId: user.id,
               details: {
+                status: 'PENDING',
+                username: user.username,
+                email: user.email,
                 reason: input.reason!.trim(),
                 pendingPasswordHash,
+                requestedAt: new Date().toISOString(),
+                reviewedAt: null,
+                reviewedById: null,
+                reviewNote: null,
                 agreedToTerms: true,
                 processingDaysMax: 20,
               },
@@ -549,8 +576,8 @@ export class AuthService {
 
       return {
         success: true,
-        message:
-          'Your password reset request has been submitted for review. If your account details match our records, it will be processed within 20 working days.',
+        status: 'PENDING',
+        message: 'Your password reset request is waiting for admin approval.',
       };
     }
 

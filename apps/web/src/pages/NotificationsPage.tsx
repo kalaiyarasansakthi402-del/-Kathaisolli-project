@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
-import { Bell, Sparkles, Check, CheckCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bell, CheckCheck } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
+import { useAuth } from '../context/AuthContext';
 
-interface NotificationItem {
+interface NotificationDisplayItem {
   id: string;
   title: string;
   message: string;
@@ -12,35 +13,65 @@ interface NotificationItem {
 }
 
 export const NotificationsPage: React.FC = () => {
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: 'notif-1',
-      title: 'புதிய அத்தியாயம் வெளியானது!',
-      message: 'பொன்னியின் செல்வன் அத்தியாயம் 5 இப்போது கதைசொல்லியில் இலவசமாகக் கேட்கக் கிடைக்கிறது.',
-      createdAt: '10 நிமிடங்களுக்கு முன்',
-      isRead: false,
-      type: 'EPISODE_RELEASE',
-    },
-    {
-      id: 'notif-2',
-      title: 'கதைசொல்லிக்கு நல்வரவு!',
-      message: '100% கட்டணமில்லா தமிழ் ஆடியோ கதை அனுபவத்திற்கு உங்களை அன்போடு வரவேற்கிறோம்.',
-      createdAt: 'நேற்று',
-      isRead: true,
-      type: 'WELCOME',
-    },
-    {
-      id: 'notif-3',
-      title: 'புதிய தொடர்: சிவகாமியின் சபதம்',
-      message: 'கல்கியின் மாபெரும் வரலாற்றுப் புதினம் சிவகாமியின் சபதம் முழு ஆடியோ வடிவில் சேர்க்கப்பட்டுள்ளது.',
-      createdAt: '3 நாட்களுக்கு முன்',
-      isRead: true,
-      type: 'STORY_RELEASE',
-    },
-  ]);
+  const { user, api } = useAuth();
+  const [notifications, setNotifications] = useState<NotificationDisplayItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const markAllRead = () => {
-    setNotifications(notifications.map((n) => ({ ...n, isRead: true })));
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      if (!user) {
+        if (active) {
+          setNotifications([]);
+          setLoading(false);
+        }
+        return;
+      }
+
+      try {
+        setLoading(true);
+        const list = await api.notifications.list();
+        if (!active) return;
+        const mapped: NotificationDisplayItem[] = (Array.isArray(list) ? list : []).map((n: any) => ({
+          id: n.id,
+          title: n.title,
+          message: n.body || n.message || '',
+          createdAt: n.createdAt ? new Date(n.createdAt).toLocaleString() : '',
+          isRead: Boolean(n.isRead),
+          type: n.type || 'SYSTEM',
+        }));
+        setNotifications(mapped);
+      } catch {
+        if (active) setNotifications([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadNotifications();
+    return () => {
+      active = false;
+    };
+  }, [user, api]);
+
+  const markRead = async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+    );
+    try {
+      await api.notifications.markAsRead(id);
+    } catch {
+      // Ignore transient errors
+    }
+  };
+
+  const markAllRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    try {
+      await api.notifications.markAllAsRead();
+    } catch {
+      // Ignore transient errors
+    }
   };
 
   return (
@@ -51,7 +82,7 @@ export const NotificationsPage: React.FC = () => {
             அறிவிப்புகள் (Notifications)
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            புதிய கதை வெளியீடுகள் மற்றும் தள புதுப்பிப்புகள்
+            கணக்கு புதுப்பிப்புகள் மற்றும் புதிய கதை வெளியீடுகள்
           </p>
         </div>
 
@@ -66,13 +97,20 @@ export const NotificationsPage: React.FC = () => {
         )}
       </div>
 
-      {notifications.length > 0 ? (
+      {loading ? (
+        <div className="p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+          அறிவிப்புகள் ஏற்றப்படுகின்றன...
+        </div>
+      ) : notifications.length > 0 ? (
         <div className="divide-y divide-emerald-50 dark:divide-emerald-900/30 bg-white dark:bg-[#14231E] rounded-3xl border border-emerald-100 dark:border-emerald-900/40 shadow-sm overflow-hidden">
           {notifications.map((n) => (
             <div
               key={n.id}
+              onClick={() => !n.isRead && markRead(n.id)}
               className={`p-5 flex items-start gap-4 transition-colors ${
-                !n.isRead ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : ''
+                !n.isRead
+                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 cursor-pointer'
+                  : ''
               }`}
             >
               <div
@@ -104,9 +142,11 @@ export const NotificationsPage: React.FC = () => {
           icon={Bell}
           title="அறிவிப்புகள் எதுவும் இல்லை"
           tamilTitle="No Notifications"
-          description="புதிய கதைகள் வெளியாகும் போது உங்களுக்கு இங்கு அறிவிக்கப்படும்."
+          description="புதிய அறிவிப்புகள் அல்லது கடவுச்சொல் புதுப்பிப்புகள் வரும்போது இங்கே காணலாம்."
         />
       )}
     </div>
   );
 };
+
+export default NotificationsPage;

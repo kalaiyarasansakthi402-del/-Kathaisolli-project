@@ -166,7 +166,7 @@ export const StorySubmissionsPage: React.FC = () => {
               <BookOpen className="w-3.5 h-3.5 absolute bottom-2 text-[#166534] dark:text-emerald-400" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-black font-serif text-[#064E3B] dark:text-[#FAF7EE]">
-              Story Submissions
+              Story Submissions / Donor
             </h1>
             <p className="text-xs sm:text-sm text-[#173D2E]/80 dark:text-stone-300 max-w-md mx-auto leading-relaxed">
               Share your original stories, novels or valuable books with us for audiobook production consideration.

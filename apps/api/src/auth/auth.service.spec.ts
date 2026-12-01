@@ -317,6 +317,8 @@ describe('AuthService', () => {
       });
 
       expect(result.success).toBe(true);
+      expect(result.status).toBe('PENDING');
+      expect(result.message).toBe('Your password reset request is waiting for admin approval.');
       expect(prisma.user.update).not.toHaveBeenCalled();
       expect(prisma.auditLog.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -324,6 +326,9 @@ describe('AuthService', () => {
             userId: 'user-123',
             action: 'PASSWORD_RESET_REQUESTED',
             details: expect.objectContaining({
+              status: 'PENDING',
+              username: 'listener_01',
+              email: 'listener@example.com',
               reason: 'Changed phone and lost password',
               pendingPasswordHash: expect.stringMatching(/^\$argon2id\$/),
               agreedToTerms: true,

@@ -374,6 +374,16 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
     await playEpisode(track, track.seriesId, chapterList, idx);
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onMinimize();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onMinimize]);
+
   return (
     <div
       className="relative min-h-[100dvh] w-full bg-[#020A06] text-white flex flex-col justify-between overflow-x-hidden select-none"

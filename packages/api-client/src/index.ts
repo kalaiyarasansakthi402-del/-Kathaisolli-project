@@ -91,6 +91,8 @@ export class KathaisolliApiClient {
       password: string;
       displayName?: string;
       phoneNumber?: string;
+      acceptedAgreements?: boolean;
+      agreementVersion?: string;
     }) =>
       this.client.post<AuthSessionResponse>('/auth/register', data).then((r) => r.data),
 
@@ -481,6 +483,58 @@ export class KathaisolliApiClient {
           reviewedAt: string;
           reviewNote: string | null;
         }>(`/admin/submissions/${id}/review`, data)
+        .then((r) => r.data),
+
+    listPasswordResetRequests: (status?: string) =>
+      this.client
+        .get<{
+          items: Array<{
+            id: string;
+            userId: string | null;
+            username: string;
+            email: string;
+            displayName: string | null;
+            reason: string;
+            status: 'PENDING' | 'APPROVED' | 'REJECTED';
+            requestedAt: string;
+            reviewedAt: string | null;
+            reviewedById: string | null;
+            reviewNote: string | null;
+          }>;
+          total: number;
+          stats: {
+            total: number;
+            pending: number;
+            approved: number;
+            rejected: number;
+          };
+        }>('/admin/password-reset-requests', {
+          params: status ? { status } : undefined,
+        })
+        .then((r) => r.data),
+
+    approvePasswordResetRequest: (id: string, reviewNote?: string) =>
+      this.client
+        .post<{
+          success: boolean;
+          id: string;
+          status: 'APPROVED';
+          reviewedAt: string;
+          reviewNote: string | null;
+          message: string;
+        }>(`/admin/password-reset-requests/${id}/approve`, reviewNote ? { reviewNote } : {})
+        .then((r) => r.data),
+
+    rejectPasswordResetRequest: (id: string, reviewNote?: string) =>
+      this.client
+        .post<{
+          success: boolean;
+          id: string;
+          status: 'REJECTED';
+          reviewedAt: string;
+          reviewNote: string | null;
+          message: string;
+        }>(`/admin/password-reset-requests/${id}/reject`, reviewNote ? { reviewNote } : {})
         .then((r) => r.data),
   };
 

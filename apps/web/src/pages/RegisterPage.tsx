@@ -23,6 +23,7 @@ export const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [acceptedAgreements, setAcceptedAgreements] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -88,6 +89,14 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    if (!acceptedAgreements) {
+      setError(
+        'Please read and agree to the Terms & Conditions and User Agreement before creating an account. (விதிமுறைகள் மற்றும் நிபந்தனைகள் மற்றும் பயனர் ஒப்பந்தத்தை ஏற்றுக்கொள்ளவும்.)',
+      );
+      return;
+    }
+
+    if (isSubmitting) return;
     setIsSubmitting(true);
 
     try {
@@ -105,6 +114,8 @@ export const RegisterPage: React.FC = () => {
             email: trimmedUsername,
             password,
             phoneNumber: phoneNumber.trim() || undefined,
+            acceptedAgreements: true,
+            agreementVersion: '2026-12-01',
             autoLogin: true,
           });
         }
@@ -114,6 +125,8 @@ export const RegisterPage: React.FC = () => {
           password,
           phoneNumber: phoneNumber.trim() || undefined,
           email: trimmedUsername.includes('@') ? trimmedUsername : undefined,
+          acceptedAgreements: true,
+          agreementVersion: '2026-12-01',
           autoLogin: true,
         });
       }
@@ -175,7 +188,7 @@ export const RegisterPage: React.FC = () => {
               </span>
             </Link>
             <p className="text-[10px] sm:text-xs font-semibold font-tamil tracking-normal text-[#A7F3D0]">
-              கற்றலின் கேட்டலே நன்று
+              “கற்றலின் கேட்டலே நன்று”
             </p>
           </div>
 
@@ -375,6 +388,48 @@ export const RegisterPage: React.FC = () => {
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-300 dark:border-[#104434] bg-white dark:bg-[#073224] text-stone-900 dark:text-stone-100 placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#064E3B] focus:border-transparent transition-all shadow-sm"
                   />
                 </div>
+              </div>
+
+              {/* Mandatory Legal Acceptance Checkbox */}
+              <div className="p-3 rounded-xl bg-[#FAF7EE] dark:bg-[#073224] border border-[#E8E1CE] dark:border-[#104434]">
+                <label
+                  htmlFor="signup-agreements"
+                  className="flex items-start gap-2.5 cursor-pointer select-none text-xs text-stone-700 dark:text-stone-200"
+                >
+                  <input
+                    id="signup-agreements"
+                    type="checkbox"
+                    checked={acceptedAgreements}
+                    onChange={(e) => setAcceptedAgreements(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-stone-300 text-[#064E3B] focus:ring-[#064E3B] accent-[#064E3B] cursor-pointer flex-shrink-0"
+                  />
+                  <span className="leading-relaxed space-y-1">
+                    <span className="block">
+                      I have read and agree to the{' '}
+                      <Link
+                        to="/terms"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#064E3B] dark:text-[#A7F3D0] underline"
+                      >
+                        Terms &amp; Conditions
+                      </Link>{' '}
+                      and{' '}
+                      <Link
+                        to="/user-agreement"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-bold text-[#064E3B] dark:text-[#A7F3D0] underline"
+                      >
+                        User Agreement
+                      </Link>
+                      .
+                    </span>
+                    <span className="block text-[11px] font-tamil text-stone-600 dark:text-stone-300">
+                      விதிமுறைகள் மற்றும் நிபந்தனைகள் மற்றும் பயனர் ஒப்பந்தத்தைப் படித்து ஏற்றுக்கொள்கிறேன்.
+                    </span>
+                  </span>
+                </label>
               </div>
 
               {/* Submit Button */}

@@ -14,6 +14,7 @@ import {
   X,
   PlusCircle,
   Inbox,
+  KeyRound,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
@@ -107,7 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
     },
     {
       to: '/admin/submissions',
-      label: 'Story Submissions',
+      label: 'Story Submissions / Donor',
       sublabel: 'கதை சமர்ப்பிப்புகள்',
       icon: Inbox,
       allowed: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
@@ -119,6 +120,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
       sublabel: 'பயனர்கள்',
       icon: Users,
       allowed: permissions.canManageUsers,
+      end: true,
+    },
+    {
+      to: '/admin/password-reset-requests',
+      label: 'Password Reset Requests',
+      sublabel: 'கடவுச்சொல் மீட்டமைப்பு',
+      icon: KeyRound,
+      allowed: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
       end: true,
     },
     {

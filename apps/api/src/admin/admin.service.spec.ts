@@ -295,3 +295,176 @@ describe('AdminService - Story & Media Operations', () => {
     });
   });
 });
+
+describe('AdminService - Password Reset Requests Approval', () => {
+  const prisma = {
+    user: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    authSession: {
+      deleteMany: jest.fn(),
+    },
+    notification: {
+      create: jest.fn(),
+    },
+    auditLog: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      create: jest.fn().mockResolvedValue({ id: 'audit-log-new' }),
+    },
+  };
+
+  let service: AdminService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        AdminService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+    service = module.get(AdminService);
+  });
+
+  it('lists password reset requests without exposing password hashes', async () => {
+    prisma.auditLog.findMany.mockResolvedValue([
+      {
+        id: 'req-1',
+        userId: 'user-1',
+        targetId: 'user-1',
+        createdAt: new Date('2026-11-30T10:00:00Z'),
+        user: {
+          id: 'user-1',
+          username: 'kalai_listener',
+          email: 'kalai@example.com',
+          displayName: 'Kalai',
+          isActive: true,
+          disabledAt: null,
+        },
+        details: {
+          status: 'PENDING',
+          username: 'kalai_listener',
+          email: 'kalai@example.com',
+          reason: 'Forgot my password',
+          pendingPasswordHash: '$argon2id$v=19$m=19456,t=2,p=1$secretHash',
+          requestedAt: '2026-11-30T10:00:00.000Z',
+        },
+      },
+    ]);
+
+    const res = await service.listPasswordResetRequests('PENDING');
+    expect(res.stats).toEqual({ total: 1, pending: 1, approved: 0, rejected: 0 });
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({
+      id: 'req-1',
+      username: 'kalai_listener',
+      email: 'kalai@example.com',
+      reason: 'Forgot my password',
+      status: 'PENDING',
+    });
+    expect(JSON.stringify(res)).not.toContain('pendingPasswordHash');
+    expect(JSON.stringify(res)).not.toContain('$argon2');
+  });
+
+  it('approves a PENDING request, updates user hash, scrubs pending hash, notifies user, and blocks duplicate approval', async () => {
+    const pendingHash = '$argon2id$v=19$m=19456,t=2,p=1$mockSalt$mockDigest';
+    prisma.auditLog.findFirst.mockResolvedValue({
+      id: 'req-approve-1',
+      userId: 'user-1',
+      targetId: 'user-1',
+      details: {
+        status: 'PENDING',
+        username: 'kalai_listener',
+        email: 'kalai@example.com',
+        reason: 'Lost access',
+        pendingPasswordHash: pendingHash,
+      },
+    });
+    prisma.user.findUnique.mockResolvedValue({
+      id: 'user-1',
+      username: 'kalai_listener',
+      email: 'kalai@example.com',
+      isActive: true,
+      disabledAt: null,
+    });
+    prisma.user.update.mockResolvedValue({ id: 'user-1' });
+    prisma.authSession.deleteMany.mockResolvedValue({ count: 1 });
+    prisma.auditLog.update.mockResolvedValue({ id: 'req-approve-1' });
+    prisma.notification.create.mockResolvedValue({ id: 'notif-1' });
+
+    const res = await service.approvePasswordResetRequest('req-approve-1', 'admin-1', 'Verified');
+    expect(res.success).toBe(true);
+    expect(res.status).toBe('APPROVED');
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { passwordHash: pendingHash },
+    });
+    expect(prisma.authSession.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'user-1',
+        title: 'Password Reset Approved',
+      }),
+    });
+
+    const updatedDetails = prisma.auditLog.update.mock.calls[0][0].data.details;
+    expect(updatedDetails.status).toBe('APPROVED');
+    expect(updatedDetails.pendingPasswordHash).toBeUndefined();
+
+    // Prevent duplicate approval
+    prisma.auditLog.findFirst.mockResolvedValue({
+      id: 'req-approve-1',
+      userId: 'user-1',
+      targetId: 'user-1',
+      details: { status: 'APPROVED' },
+    });
+    await expect(
+      service.approvePasswordResetRequest('req-approve-1', 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('rejects a PENDING request without changing user password, notifies user, and prevents duplicate rejection', async () => {
+    prisma.auditLog.findFirst.mockResolvedValue({
+      id: 'req-reject-1',
+      userId: 'user-2',
+      targetId: 'user-2',
+      details: {
+        status: 'PENDING',
+        username: 'reader_two',
+        email: 'reader2@example.com',
+        reason: 'Suspicious reset',
+        pendingPasswordHash: '$argon2id$v=19$m=19456,t=2,p=1$mock$hash',
+      },
+    });
+    prisma.auditLog.update.mockResolvedValue({ id: 'req-reject-1' });
+    prisma.notification.create.mockResolvedValue({ id: 'notif-2' });
+
+    const res = await service.rejectPasswordResetRequest('req-reject-1', 'admin-1', 'Could not verify');
+    expect(res.success).toBe(true);
+    expect(res.status).toBe('REJECTED');
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.notification.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        userId: 'user-2',
+        title: 'Password Reset Request Rejected',
+      }),
+    });
+
+    const updatedDetails = prisma.auditLog.update.mock.calls[0][0].data.details;
+    expect(updatedDetails.status).toBe('REJECTED');
+    expect(updatedDetails.pendingPasswordHash).toBeUndefined();
+
+    prisma.auditLog.findFirst.mockResolvedValue({
+      id: 'req-reject-1',
+      userId: 'user-2',
+      targetId: 'user-2',
+      details: { status: 'REJECTED' },
+    });
+    await expect(
+      service.rejectPasswordResetRequest('req-reject-1', 'admin-1'),
+    ).rejects.toThrow(ConflictException);
+  });
+});

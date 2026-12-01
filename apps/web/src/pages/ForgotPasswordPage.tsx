@@ -26,7 +26,6 @@ export const ForgotPasswordPage: React.FC = () => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [reason, setReason] = useState('');
-  const [agreed, setAgreed] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -70,9 +69,6 @@ export const ForgotPasswordPage: React.FC = () => {
     if (trimmedReason.length < 5) {
       return 'Reason must be at least 5 characters.';
     }
-    if (!agreed) {
-      return 'Please accept the 20 working days processing period agreement before submitting.';
-    }
     return null;
   };
 
@@ -100,13 +96,11 @@ export const ForgotPasswordPage: React.FC = () => {
       });
 
       setSuccess(
-        res?.message ||
-          'Your password reset request has been submitted for review. If your account details match our records, it will be processed within 20 working days.',
+        res?.message || 'Your password reset request is waiting for admin approval.',
       );
       setPassword('');
       setConfirmPassword('');
       setReason('');
-      setAgreed(false);
     } catch (err: any) {
       const apiMsg = err?.response?.data?.message;
       setError(
@@ -182,13 +176,13 @@ export const ForgotPasswordPage: React.FC = () => {
 
           {/* Form */}
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
-            {/* 1. User Name */}
+            {/* 1. Username */}
             <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
               <label
                 htmlFor="fp-username"
                 className="sm:col-span-4 text-xs sm:text-sm font-bold text-[#123D32] dark:text-stone-200"
               >
-                User Name <span className="text-rose-600">*</span>
+                Username <span className="text-rose-600">*</span>
               </label>
               <div className="sm:col-span-8 relative">
                 <User className="w-4 h-4 text-[#064E3B]/70 dark:text-[#A7F3D0] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -198,7 +192,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   type="text"
                   required
                   autoComplete="username"
-                  placeholder="Enter your user name"
+                  placeholder="Enter your username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#B8DCC5] dark:border-[#104434] bg-white dark:bg-[#073224] text-[#123D32] dark:text-stone-100 placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#00C878] focus:border-[#064E3B] transition-all"
@@ -206,13 +200,13 @@ export const ForgotPasswordPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 2. Mail-ID */}
+            {/* 2. Registered Email */}
             <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
               <label
                 htmlFor="fp-email"
                 className="sm:col-span-4 text-xs sm:text-sm font-bold text-[#123D32] dark:text-stone-200"
               >
-                Mail-ID <span className="text-rose-600">*</span>
+                Registered Email <span className="text-rose-600">*</span>
               </label>
               <div className="sm:col-span-8 relative">
                 <Mail className="w-4 h-4 text-[#064E3B]/70 dark:text-[#A7F3D0] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -222,7 +216,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   type="email"
                   required
                   autoComplete="email"
-                  placeholder="Enter your registered email ID"
+                  placeholder="Enter your registered email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#B8DCC5] dark:border-[#104434] bg-white dark:bg-[#073224] text-[#123D32] dark:text-stone-100 placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#00C878] focus:border-[#064E3B] transition-all"
@@ -230,13 +224,13 @@ export const ForgotPasswordPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 3. Password */}
+            {/* 3. New Password */}
             <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
               <label
                 htmlFor="fp-password"
                 className="sm:col-span-4 text-xs sm:text-sm font-bold text-[#123D32] dark:text-stone-200"
               >
-                Password <span className="text-rose-600">*</span>
+                New Password <span className="text-rose-600">*</span>
               </label>
               <div className="sm:col-span-8 relative">
                 <Lock className="w-4 h-4 text-[#064E3B]/70 dark:text-[#A7F3D0] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -262,13 +256,13 @@ export const ForgotPasswordPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 4. Re-Password */}
+            {/* 4. Confirm Password */}
             <div className="grid grid-cols-1 sm:grid-cols-12 sm:items-center gap-1.5 sm:gap-4">
               <label
                 htmlFor="fp-confirm-password"
                 className="sm:col-span-4 text-xs sm:text-sm font-bold text-[#123D32] dark:text-stone-200"
               >
-                Re-Password <span className="text-rose-600">*</span>
+                Confirm Password <span className="text-rose-600">*</span>
               </label>
               <div className="sm:col-span-8 relative">
                 <Lock className="w-4 h-4 text-[#064E3B]/70 dark:text-[#A7F3D0] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -278,7 +272,7 @@ export const ForgotPasswordPage: React.FC = () => {
                   type={showConfirmPassword ? 'text' : 'password'}
                   required
                   autoComplete="new-password"
-                  placeholder="Re-enter new password"
+                  placeholder="Confirm new password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-[#B8DCC5] dark:border-[#104434] bg-white dark:bg-[#073224] text-[#123D32] dark:text-stone-100 placeholder:text-stone-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#00C878] focus:border-[#064E3B] transition-all"
@@ -286,7 +280,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowConfirmPassword((prev) => !prev)}
-                  aria-label={showConfirmPassword ? 'Hide re-password' : 'Show re-password'}
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-[#123D32]/65 hover:text-[#064E3B] dark:text-stone-400 dark:hover:text-[#A7F3D0] p-1"
                 >
                   {showConfirmPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
@@ -321,27 +315,9 @@ export const ForgotPasswordPage: React.FC = () => {
             <div className="p-3.5 sm:p-4 rounded-xl bg-[#E5F4E9] dark:bg-[#083325] border border-[#B8DCC5] dark:border-[#124835] flex items-start gap-3 text-xs sm:text-sm text-[#123D32] dark:text-[#E8F0E2]">
               <Info className="w-4 h-4 mt-0.5 flex-shrink-0 text-[#00C878]" />
               <p className="leading-relaxed">
-                <strong className="font-bold">Important Note:</strong> The maximum processing period is 20 working days, excluding weekends and officially declared public holidays.
+                <strong className="font-bold">Admin Review Required:</strong> Your existing password remains unchanged until an administrator approves your password reset request.
               </p>
             </div>
-
-            {/* Mandatory Agreement Checkbox */}
-            <label
-              htmlFor="fp-agree"
-              className="flex items-start gap-3 cursor-pointer select-none text-xs sm:text-sm text-[#123D32] dark:text-stone-200 px-1"
-            >
-              <input
-                id="fp-agree"
-                name="agreedToTerms"
-                type="checkbox"
-                checked={agreed}
-                onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-[#B8DCC5] text-[#064E3B] focus:ring-[#00C878] accent-[#064E3B] cursor-pointer flex-shrink-0"
-              />
-              <span className="leading-relaxed">
-                I agree that the maximum processing period is 20 working days, excluding weekends and officially declared public holidays.
-              </span>
-            </label>
 
             {/* Submit Button */}
             <div className="pt-2 flex justify-center">

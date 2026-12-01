@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsOptional,
   IsString,
   MaxLength,
@@ -50,4 +51,15 @@ export class RegisterDto {
   @IsString()
   @MaxLength(30)
   phoneNumber?: string;
+
+  @ApiProperty({ required: false, example: true })
+  @IsOptional()
+  @IsBoolean()
+  acceptedAgreements?: boolean;
+
+  @ApiProperty({ required: false, example: '2026-12-01' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  agreementVersion?: string;
 }

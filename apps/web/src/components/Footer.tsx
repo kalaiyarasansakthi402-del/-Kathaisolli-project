@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShieldCheck } from 'lucide-react';
+import { Heart } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
@@ -11,7 +11,7 @@ export const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-10 mb-12">
           {/* Left Section – Kathaisolli Branding */}
-          <div className="space-y-4 max-w-lg">
+          <div className="space-y-3 max-w-xl">
             <Link to="/" className="inline-flex items-center gap-3 group">
               <img
                 src="/mascot.png"
@@ -27,12 +27,13 @@ export const Footer: React.FC = () => {
                 </span>
               </div>
             </Link>
-            <p className="text-sm font-tamil text-[#173D2E]/80 dark:text-stone-300 max-w-md leading-relaxed">
-              ஒவ்வொரு கதைக்கும் ஒரு குரல். தமிழ் கலாச்சாரம், வரலாறு, பஞ்சதந்திரம், நன்னெறி மற்றும் அறிவியலின் தலைசிறந்த ஆடியோ படைப்புகள். முற்றிலும் இலவசம்.
-            </p>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#E8F0E2] dark:bg-[#083325] border border-[#064E3B]/20 text-[#064E3B] dark:text-[#A7F3D0] text-xs font-bold">
-              <ShieldCheck className="w-4 h-4 text-[#064E3B] dark:text-emerald-400" />
-              <span>100% Free · No Subscriptions · Zero Paywalls</span>
+            <div className="space-y-2 pt-1">
+              <h3 className="text-sm sm:text-base font-semibold font-tamil text-[#064E3B] dark:text-[#A7F3D0]">
+                “இது புத்தகக் கடை அல்ல; இது ஒரு நூலகம்”
+              </h3>
+              <p className="text-xs sm:text-sm font-tamil text-[#173D2E]/85 dark:text-stone-300 leading-relaxed max-w-xl">
+                இந்த நூலகத்தில் உள்ள அனைத்து ஒலிப்புத்தகங்களும் வாசகர்கள் இலவசமாக இணையவழியில் கேட்பதற்காக மட்டுமே வழங்கப்படுகின்றன. புத்தகங்களைப் பதிவிறக்கம் செய்தல், நகலெடுத்தல், மறுபதிப்பு செய்தல் அல்லது வணிக நோக்கத்திற்காகப் பயன்படுத்துதல் அனுமதிக்கப்படாது. அனைத்து படைப்புகளின் பதிப்புரிமையும் உரிய உரிமையாளர்களுக்குச் சொந்தமானது. எந்தவொரு படைப்பின் மீதும் எங்களுக்கு உரிமை இருப்பதாகக் கூறப்படுவதில்லை; உரிய அனுமதி அல்லது உரிமம் பெற்றிருக்கும் படைப்புகளைத் தவிர. இதை நாங்கள் வியாபாரம் நோக்கத்திற்காக பயன்படுத்தவில்லை; ஒரு சேவையாகவே செய்கிறோம்.
+              </p>
             </div>
           </div>
 
@@ -64,6 +65,14 @@ export const Footer: React.FC = () => {
                   className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
                 >
                   Terms &amp; Conditions (விதிமுறைகள் மற்றும் நிபந்தனைகள்)
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/user-agreement"
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors font-tamil"
+                >
+                  User Agreement (பயனர் ஒப்பந்தம்)
                 </Link>
               </li>
               <li>

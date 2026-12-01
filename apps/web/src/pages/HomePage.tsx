@@ -1,19 +1,179 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Sparkles,
   Headphones,
   BookOpen,
   ArrowRight,
   Infinity,
-  Flame,
-  Landmark,
-  Layers,
+  Play,
+  Clock,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
+import { usePlayer } from '../context/PlayerContext';
+import {
+  getProgress,
+  getSavedBooks,
+  updateListeningProgress,
+  type SavedBookItem,
+} from '../services/userLibrary';
+
+interface UncompletedBookCard {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  coverImage: string;
+  episodeId: string;
+  episodeTitle: string;
+  positionSec: number;
+  durationSec: number;
+  progressPercent: number;
+  lastPlayedAt: number;
+}
+
+function formatRemainingTime(remainingSec: number): string {
+  const safe = Math.max(0, Math.round(remainingSec));
+  const mins = Math.floor(safe / 60);
+  if (mins >= 60) {
+    const hrs = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return `${hrs}h ${remMins}m left`;
+  }
+  return `${Math.max(1, mins)}m left`;
+}
 
 export const HomePage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, api } = useAuth();
+  const { playEpisode } = usePlayer();
+  const [savedBooks, setSavedBooks] = useState<SavedBookItem[]>(() =>
+    user ? getSavedBooks(user.id) : [],
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setSavedBooks([]);
+      return;
+    }
+    const refresh = () => setSavedBooks(getSavedBooks(user.id));
+    refresh();
+    window.addEventListener('kathaisolli:library-updated', refresh);
+    return () => window.removeEventListener('kathaisolli:library-updated', refresh);
+  }, [user]);
+
+  const { data: apiContinueList = [] } = useQuery({
+    queryKey: ['library', 'continue-listening', user?.id],
+    queryFn: async () => {
+      try {
+        return await api.library.getContinueListening();
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!user,
+    staleTime: 60 * 1000,
+    retry: false,
+  });
+
+  const uncompletedBooks = useMemo<UncompletedBookCard[]>(() => {
+    if (!user) return [];
+
+    const merged = new Map<string, UncompletedBookCard>();
+
+    const upsert = (item: UncompletedBookCard) => {
+      if (
+        item.positionSec <= 0 ||
+        item.progressPercent <= 0 ||
+        item.progressPercent >= 100
+      ) {
+        return;
+      }
+      if (item.durationSec > 0 && item.positionSec >= item.durationSec - 2) {
+        return;
+      }
+      const existing = merged.get(item.id);
+      if (!existing || item.lastPlayedAt > existing.lastPlayedAt) {
+        merged.set(item.id, item);
+      }
+    };
+
+    for (const entry of apiContinueList || []) {
+      const durationSec = Number(entry.durationSec || 0);
+      const positionSec = Number(entry.positionSec || 0);
+      const computedPct =
+        durationSec > 0
+          ? Math.round((positionSec / durationSec) * 100)
+          : Math.round(Number(entry.progressPercentage || 0));
+
+      upsert({
+        id: entry.series.id,
+        slug: entry.series.slug || entry.series.id,
+        title: entry.series.title,
+        subtitle: entry.series.authorName || entry.series.narratorName || 'கதைசொல்லி',
+        coverImage: entry.series.coverImage || '/images/temple-sunset.jpg',
+        episodeId: entry.episodeId,
+        episodeTitle: entry.episodeTitle || entry.series.title,
+        positionSec,
+        durationSec,
+        progressPercent: computedPct,
+        lastPlayedAt: entry.lastPlayedAt ? new Date(entry.lastPlayedAt).getTime() : 0,
+      });
+    }
+
+    for (const book of savedBooks) {
+      const epId = book.lastEpisodeId || book.id;
+      const localEpProg = getProgress(epId);
+      const positionSec = Number(localEpProg?.positionSec ?? book.progressSec ?? 0);
+      const durationSec = Number(
+        localEpProg?.durationSec || book.durationSec || book.totalDurationSeconds || 0,
+      );
+      const progressPercent =
+        durationSec > 0
+          ? Math.round((positionSec / durationSec) * 100)
+          : Number(localEpProg?.percent ?? 0);
+
+      upsert({
+        id: book.id,
+        slug: book.slug || book.id,
+        title: book.tamilTitle ? `${book.tamilTitle} (${book.title})` : book.title,
+        subtitle: book.authorName || book.categoryName || 'கதைசொல்லி',
+        coverImage: book.coverImageUrl || '/images/temple-sunset.jpg',
+        episodeId: epId,
+        episodeTitle: book.lastEpisodeTitle || book.title,
+        positionSec,
+        durationSec,
+        progressPercent,
+        lastPlayedAt: Number(book.lastPlayedAt || book.savedAt || 0),
+      });
+    }
+
+    return Array.from(merged.values())
+      .sort((a, b) => b.lastPlayedAt - a.lastPlayedAt)
+      .slice(0, 5);
+  }, [user, apiContinueList, savedBooks]);
+
+  const handleResumeBook = (book: UncompletedBookCard) => {
+    updateListeningProgress(
+      book.id,
+      book.episodeId,
+      book.positionSec,
+      book.durationSec,
+      book.episodeTitle,
+      user?.id,
+    );
+    playEpisode(
+      {
+        episodeId: book.episodeId,
+        title: book.episodeTitle,
+        seriesId: book.id,
+        seriesTitle: book.title,
+        coverImageUrl: book.coverImage,
+        narratorName: book.subtitle,
+        durationSec: book.durationSec || 600,
+      },
+      book.id,
+    );
+  };
 
   return (
     <div className="min-h-[calc(100vh-4rem)] bg-[#FAF7EE] dark:bg-[#03261C] text-[#173D2E] dark:text-[#F8F5E9] transition-colors py-6 sm:py-10">
@@ -44,21 +204,57 @@ export const HomePage: React.FC = () => {
                   </p>
                 </div>
 
-                {/* 3 Value Proposition Bullets */}
-                <div className="space-y-3 pt-1">
-                  <p className="text-sm sm:text-base font-semibold text-[#FDE047] tracking-wide">
-                    It&apos;s the audiobook library
-                  </p>
+                {/* Hero Feature List */}
+                <div className="flex flex-col gap-3 pt-1">
+                  <div className="flex items-center gap-3 text-sm sm:text-base font-semibold text-[#FACC15] tracking-wide">
+                    <span
+                      className="w-5 h-5 flex items-center justify-center shrink-0"
+                      aria-hidden="true"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="w-5 h-5"
+                      >
+                        <path d="M4 13v-1a8 8 0 0 1 16 0v1" />
+                        <rect x="2.5" y="12" width="2.75" height="5" rx="1.25" />
+                        <rect x="18.75" y="12" width="2.75" height="5" rx="1.25" />
+                        <rect x="7.5" y="10.5" width="2.75" height="9.5" rx="0.6" />
+                        <rect x="10.625" y="9" width="2.75" height="11" rx="0.6" />
+                        <rect x="13.75" y="10.5" width="2.75" height="9.5" rx="0.6" />
+                      </svg>
+                    </span>
+                    <span>It&apos;s the audiobook library</span>
+                  </div>
                   <div className="flex items-center gap-3 text-sm sm:text-base text-stone-100">
-                    <Headphones className="w-5 h-5 text-[#FDE047] flex-shrink-0" />
+                    <span
+                      className="w-5 h-5 flex items-center justify-center shrink-0 text-[#FACC15]"
+                      aria-hidden="true"
+                    >
+                      <Headphones className="w-5 h-5" />
+                    </span>
                     <span>Thousands of Tamil Stories</span>
                   </div>
                   <div className="flex items-center gap-3 text-sm sm:text-base text-stone-100">
-                    <BookOpen className="w-5 h-5 text-[#FDE047] flex-shrink-0" />
+                    <span
+                      className="w-5 h-5 flex items-center justify-center shrink-0 text-[#FACC15]"
+                      aria-hidden="true"
+                    >
+                      <BookOpen className="w-5 h-5" />
+                    </span>
                     <span>Classical to Modern Literature</span>
                   </div>
                   <div className="flex items-center gap-3 text-sm sm:text-base text-stone-100">
-                    <Infinity className="w-5 h-5 text-[#FDE047] flex-shrink-0" />
+                    <span
+                      className="w-5 h-5 flex items-center justify-center shrink-0 text-[#FACC15]"
+                      aria-hidden="true"
+                    >
+                      <Infinity className="w-5 h-5" />
+                    </span>
                     <span>Listen Anytime, Anywhere</span>
                   </div>
                 </div>
@@ -136,91 +332,89 @@ export const HomePage: React.FC = () => {
               </div>
             </section>
 
-            {/* 5 Distinct Category Cards Row (Matching View 4 Mockup) */}
-            <section>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-                
-                {/* 1. Motivation */}
-                <Link
-                  to="/categories?category=motivation"
-                  className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col items-center text-center group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[#E8F0E2] dark:bg-[#032419] text-[#064E3B] dark:text-[#A7F3D0] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <Flame className="w-6 h-6 text-[#166534] dark:text-[#A7F3D0]" />
+            {/* Continue Listening — Last 5 Uncompleted Audiobooks (Hidden if 0 incomplete) */}
+            {uncompletedBooks.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl sm:text-2xl font-black font-serif text-[#064E3B] dark:text-[#FAF7EE]">
+                      Continue Listening
+                    </h2>
+                    <p className="text-xs sm:text-sm font-tamil font-semibold text-[#166534] dark:text-[#A7F3D0]">
+                      தொடர்ந்து கேளுங்கள்
+                    </p>
                   </div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#064E3B] dark:text-white">
-                    Motivation
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 font-tamil mt-0.5">
-                    உந்துதல் கதைகள்
-                  </p>
-                </Link>
+                  <Link
+                    to="/my-library?tab=history"
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#064E3B] dark:text-[#A7F3D0] hover:underline shrink-0"
+                  >
+                    <span>My Library</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
 
-                {/* 2. Literature */}
-                <Link
-                  to="/categories?category=literature"
-                  className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col items-center text-center group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[#E8F0E2] dark:bg-[#032419] text-[#064E3B] dark:text-[#A7F3D0] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <BookOpen className="w-6 h-6 text-[#166534] dark:text-[#A7F3D0]" />
-                  </div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#064E3B] dark:text-white">
-                    Literature
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 font-tamil mt-0.5">
-                    இலக்கியம்
-                  </p>
-                </Link>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                  {uncompletedBooks.map((book) => {
+                    const remainingSec = Math.max(0, book.durationSec - book.positionSec);
+                    return (
+                      <button
+                        key={book.id}
+                        type="button"
+                        onClick={() => handleResumeBook(book)}
+                        className="group text-left rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col"
+                      >
+                        <div className="relative aspect-[16/10] w-full bg-[#064E3B] overflow-hidden">
+                          <img
+                            src={book.coverImage}
+                            alt={book.title}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).src = '/images/temple-sunset.jpg';
+                            }}
+                          />
+                          <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <span className="w-11 h-11 rounded-full bg-[#064E3B] text-white flex items-center justify-center shadow-lg">
+                              <Play className="w-5 h-5 translate-x-0.5 fill-current" />
+                            </span>
+                          </div>
+                        </div>
 
-                {/* 3. History */}
-                <Link
-                  to="/categories?category=history"
-                  className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col items-center text-center group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[#E8F0E2] dark:bg-[#032419] text-[#064E3B] dark:text-[#A7F3D0] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <Landmark className="w-6 h-6 text-[#166534] dark:text-[#A7F3D0]" />
-                  </div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#064E3B] dark:text-white">
-                    History
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 font-tamil mt-0.5">
-                    வரலாற்றுக் கதைகள்
-                  </p>
-                </Link>
+                        <div className="p-3.5 flex-1 flex flex-col justify-between space-y-3 w-full">
+                          <div className="space-y-1">
+                            <h3 className="font-bold text-sm text-[#064E3B] dark:text-white line-clamp-2 leading-snug">
+                              {book.title}
+                            </h3>
+                            <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                              {book.subtitle}
+                            </p>
+                          </div>
 
-                {/* 4. Mythology */}
-                <Link
-                  to="/categories?category=mythology"
-                  className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col items-center text-center group"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[#E8F0E2] dark:bg-[#032419] text-[#064E3B] dark:text-[#A7F3D0] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <Sparkles className="w-6 h-6 text-[#166534] dark:text-[#A7F3D0]" />
-                  </div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#064E3B] dark:text-white">
-                    Mythology
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 font-tamil mt-0.5">
-                    புராணக் கதைகள்
-                  </p>
-                </Link>
-
-                {/* 5. General */}
-                <Link
-                  to="/categories?category=general"
-                  className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col items-center text-center group col-span-2 sm:col-span-1"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-[#E8F0E2] dark:bg-[#032419] text-[#064E3B] dark:text-[#A7F3D0] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <Layers className="w-6 h-6 text-[#166534] dark:text-[#A7F3D0]" />
-                  </div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#064E3B] dark:text-white">
-                    General
-                  </h3>
-                  <p className="text-[11px] sm:text-xs text-stone-500 dark:text-stone-400 font-tamil mt-0.5">
-                    பல்வேறு கதைகள்
-                  </p>
-                </Link>
-              </div>
-            </section>
+                          <div className="space-y-1.5 w-full">
+                            <div className="w-full h-1.5 rounded-full bg-[#E8F0E2] dark:bg-[#032419] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-[#064E3B] dark:bg-[#00C878] transition-all"
+                                style={{ width: `${Math.min(99, Math.max(1, book.progressPercent))}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+                              <span className="text-[#064E3B] dark:text-[#A7F3D0]">
+                                {book.progressPercent}%
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {book.durationSec > 0
+                                  ? formatRemainingTime(remainingSec)
+                                  : 'Resume'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
           </div>
         )}
       </div>

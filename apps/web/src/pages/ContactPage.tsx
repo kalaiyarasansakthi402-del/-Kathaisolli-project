@@ -157,7 +157,7 @@ export const ContactPage: React.FC = () => {
           >
             <div className="flex items-center justify-between gap-2">
               <p className="font-bold text-[#064E3B] dark:text-[#A7F3D0] flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4" /> Story Submissions
+                <Sparkles className="w-4 h-4" /> Story Submissions / Donor
               </p>
               <ArrowRight className="w-4 h-4 text-[#064E3B] dark:text-[#A7F3D0] group-hover:translate-x-1 transition-transform" />
             </div>

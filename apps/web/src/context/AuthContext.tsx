@@ -7,6 +7,8 @@ export interface RegisterParams {
   username: string;
   password: string;
   phoneNumber?: string;
+  acceptedAgreements?: boolean;
+  agreementVersion?: string;
   email?: string;
   displayName?: string;
   autoLogin?: boolean;

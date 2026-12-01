@@ -32,6 +32,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { ResetUserPasswordDto } from './dto/reset-user-password.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { ReviewStorySubmissionDto } from '../creator/dto/story-submission.dto';
+import { ReviewPasswordResetDto } from './dto/review-password-reset.dto';
 
 @ApiTags('Administration')
 @ApiBearerAuth()
@@ -443,6 +444,47 @@ export class AdminController {
       input.status,
       input.reviewNote,
       actor.id,
+    );
+  }
+
+  // ==========================================
+  // PASSWORD RESET REQUESTS APPROVAL
+  // ==========================================
+  @ApiOperation({ summary: 'List password reset requests awaiting or completed review' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @ApiQuery({ name: 'status', required: false, type: String })
+  @Get('password-reset-requests')
+  listPasswordResetRequests(@Query('status') status?: string) {
+    return this.adminService.listPasswordResetRequests(status);
+  }
+
+  @ApiOperation({ summary: 'Approve a pending password reset request and apply new password' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @Post('password-reset-requests/:id/approve')
+  approvePasswordResetRequest(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: ReviewPasswordResetDto,
+    @CurrentUser() actor: AuthPrincipal,
+  ) {
+    return this.adminService.approvePasswordResetRequest(
+      id,
+      actor.id,
+      input?.reviewNote,
+    );
+  }
+
+  @ApiOperation({ summary: 'Reject a pending password reset request without changing password' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @Post('password-reset-requests/:id/reject')
+  rejectPasswordResetRequest(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: ReviewPasswordResetDto,
+    @CurrentUser() actor: AuthPrincipal,
+  ) {
+    return this.adminService.rejectPasswordResetRequest(
+      id,
+      actor.id,
+      input?.reviewNote,
     );
   }
 }

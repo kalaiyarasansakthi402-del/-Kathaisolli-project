@@ -188,7 +188,7 @@ export const AdminSubmissionsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-black font-serif text-[#064E3B]">
-            Story Submissions (கதை சமர்ப்பிப்புகள்)
+            Story Submissions / Donor (கதை சமர்ப்பிப்புகள்)
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
             Review submitted audiobook ZIP packages, inspect metadata, and approve or reject submissions.
