@@ -1,7 +1,13 @@
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { FirebaseAdminService } from '../firebase/firebase-admin.service';
 import { AdminService } from './admin.service';
 
 describe('AdminService - User Management', () => {
@@ -301,6 +307,7 @@ describe('AdminService - Password Reset Requests Approval', () => {
     user: {
       findUnique: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
     },
     authSession: {
       deleteMany: jest.fn(),
@@ -466,6 +473,160 @@ describe('AdminService - Password Reset Requests Approval', () => {
     await expect(
       service.rejectPasswordResetRequest('req-reject-1', 'admin-1'),
     ).rejects.toThrow(ConflictException);
+  });
+
+  it('soft-deletes an approved password reset request without touching the user account', async () => {
+    prisma.auditLog.findFirst.mockResolvedValue({
+      id: 'req-del-1',
+      userId: 'user-3',
+      targetId: 'user-3',
+      details: {
+        status: 'APPROVED',
+        username: 'reader1',
+        email: 'reader1@example.com',
+        pendingPasswordHash: '$argon2id$leak-guard',
+      },
+    });
+    prisma.auditLog.update.mockResolvedValue({ id: 'req-del-1' });
+
+    const res = await service.deletePasswordResetRequest('req-del-1', 'admin-1');
+    expect(res.success).toBe(true);
+    expect(prisma.user.update).not.toHaveBeenCalled();
+    expect(prisma.user.delete).not.toHaveBeenCalled();
+
+    const updatedDetails = prisma.auditLog.update.mock.calls[0][0].data.details;
+    expect(updatedDetails.deletedAt).toBeTruthy();
+    expect(updatedDetails.deletedById).toBe('admin-1');
+    expect(updatedDetails.pendingPasswordHash).toBeUndefined();
+
+    prisma.auditLog.findFirst.mockResolvedValue({
+      id: 'req-del-2',
+      userId: 'user-3',
+      targetId: 'user-3',
+      details: { status: 'PENDING' },
+    });
+    await expect(
+      service.deletePasswordResetRequest('req-del-2', 'admin-1'),
+    ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('AdminService - Story Submissions Moderation', () => {
+  const prisma = {
+    auditLog: {
+      findMany: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      create: jest.fn().mockResolvedValue({ id: 'log-sub' }),
+    },
+  };
+  const mockFile = {
+    exists: jest.fn(),
+    getSignedUrl: jest.fn(),
+  };
+  const firebaseAdmin = {
+    getStorage: jest.fn(() => ({
+      bucket: () => ({
+        file: () => mockFile,
+      }),
+    })),
+  };
+
+  let service: AdminService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module = await Test.createTestingModule({
+      providers: [
+        AdminService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: FirebaseAdminService, useValue: firebaseAdmin },
+      ],
+    }).compile();
+
+    service = module.get(AdminService);
+  });
+
+  it('excludes soft-deleted submissions from list and counts', async () => {
+    prisma.auditLog.findMany.mockResolvedValue([
+      {
+        id: 'a1',
+        targetId: 'sub-1',
+        userId: null,
+        createdAt: new Date('2026-12-01T10:00:00Z'),
+        details: { bookTitle: 'Active Book', status: 'APPROVED' },
+      },
+      {
+        id: 'a2',
+        targetId: 'sub-2',
+        userId: null,
+        createdAt: new Date('2026-12-01T10:00:00Z'),
+        details: {
+          bookTitle: 'Deleted Book',
+          status: 'APPROVED',
+          deletedAt: '2026-12-01T12:00:00Z',
+        },
+      },
+    ]);
+
+    const res = await service.listStorySubmissions('ALL');
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0].id).toBe('sub-1');
+    expect(res.stats.total).toBe(1);
+    expect(res.stats.approved).toBe(1);
+  });
+
+  it('handles missing file and signing failures in getStorySubmissionDownloadUrl without 500 errors', async () => {
+    prisma.auditLog.findFirst.mockResolvedValue({
+      id: 'a1',
+      targetId: 'sub-1',
+      details: {
+        storagePath: 'submissions/test.zip',
+        fileName: 'test.zip',
+      },
+    });
+
+    mockFile.exists.mockResolvedValueOnce([false]);
+    await expect(service.getStorySubmissionDownloadUrl('sub-1')).rejects.toThrow(
+      NotFoundException,
+    );
+
+    mockFile.exists.mockResolvedValueOnce([true]);
+    mockFile.getSignedUrl.mockRejectedValueOnce(new Error('SigningError: iam.signBlob denied'));
+    await expect(service.getStorySubmissionDownloadUrl('sub-1')).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('soft-deletes only APPROVED story submissions', async () => {
+    prisma.auditLog.findFirst.mockResolvedValueOnce({
+      id: 'a1',
+      targetId: 'sub-pending',
+      details: { status: 'PENDING_REVIEW', bookTitle: 'Pending Book' },
+    });
+    await expect(service.deleteStorySubmission('sub-pending', 'admin-1')).rejects.toThrow(
+      BadRequestException,
+    );
+
+    prisma.auditLog.findFirst.mockResolvedValueOnce({
+      id: 'a2',
+      targetId: 'sub-approved',
+      details: { status: 'APPROVED', bookTitle: 'Approved Book', userName: 'Mani' },
+    });
+    prisma.auditLog.update.mockResolvedValueOnce({ id: 'a2' });
+
+    const res = await service.deleteStorySubmission('sub-approved', 'admin-1');
+    expect(res.success).toBe(true);
+    expect(prisma.auditLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'a2' },
+        data: expect.objectContaining({
+          details: expect.objectContaining({
+            deletedById: 'admin-1',
+          }),
+        }),
+      }),
+    );
   });
 });
 

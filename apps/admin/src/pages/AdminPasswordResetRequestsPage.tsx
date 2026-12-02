@@ -10,6 +10,7 @@ import {
   Search,
   AlertCircle,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
@@ -78,7 +79,7 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [confirmAction, setConfirmAction] = useState<{
-    type: 'APPROVE' | 'REJECT';
+    type: 'APPROVE' | 'REJECT' | 'DELETE';
     item: PasswordResetRequestItem;
   } | null>(null);
   const [reviewNote, setReviewNote] = useState('');
@@ -128,9 +129,12 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
       if (type === 'APPROVE') {
         const res = await api.admin.approvePasswordResetRequest(item.id, reviewNote.trim() || undefined);
         setNotice(res.message || `Approved password reset request for ${item.username}.`);
-      } else {
+      } else if (type === 'REJECT') {
         const res = await api.admin.rejectPasswordResetRequest(item.id, reviewNote.trim() || undefined);
         setNotice(res.message || `Rejected password reset request for ${item.username}.`);
+      } else {
+        const res = await api.admin.deletePasswordResetRequest(item.id);
+        setNotice(res.message || `Deleted approved password reset request for ${item.username}.`);
       }
 
       setConfirmAction(null);
@@ -363,11 +367,29 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
                             </button>
                           </div>
                         ) : (
-                          <span className="text-xs text-zinc-400 font-medium">
-                            {item.reviewedAt
-                              ? `Reviewed ${new Date(item.reviewedAt).toLocaleDateString()}`
-                              : 'Processed'}
-                          </span>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <span className="text-xs text-zinc-400 font-medium">
+                              {item.reviewedAt
+                                ? `Reviewed ${new Date(item.reviewedAt).toLocaleDateString()}`
+                                : 'Processed'}
+                            </span>
+                            {item.status === 'APPROVED' && (
+                              <button
+                                type="button"
+                                disabled={processingId === item.id}
+                                onClick={() => {
+                                  setError(null);
+                                  setConfirmAction({ type: 'DELETE', item });
+                                }}
+                                title="Delete Approved Request"
+                                aria-label={`Delete password reset request for ${item.username}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-all disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -396,7 +418,7 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
                     <span>{new Date(item.requestedAt).toLocaleString()}</span>
                   </div>
 
-                  {item.status === 'PENDING' && (
+                  {item.status === 'PENDING' ? (
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button
                         type="button"
@@ -423,7 +445,22 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
                         REJECT
                       </button>
                     </div>
-                  )}
+                  ) : item.status === 'APPROVED' ? (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        disabled={processingId === item.id}
+                        onClick={() => {
+                          setError(null);
+                          setConfirmAction({ type: 'DELETE', item });
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Approved Request</span>
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -445,7 +482,9 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
               <h3 className="text-lg font-black font-serif text-[#064E3B]">
                 {confirmAction.type === 'APPROVE'
                   ? 'Approve Password Reset?'
-                  : 'Reject Password Reset?'}
+                  : confirmAction.type === 'REJECT'
+                    ? 'Reject Password Reset?'
+                    : 'Delete Approved Password Reset Request?'}
               </h3>
               <button
                 type="button"
@@ -476,25 +515,29 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
             <p className="text-xs text-zinc-600 leading-relaxed">
               {confirmAction.type === 'APPROVE'
                 ? 'Approving will securely apply the user’s requested pending password, revoke active sessions, and notify the user that they can log in with their new password.'
-                : 'Rejecting will mark this request as REJECTED, leave the user’s existing password unchanged, and notify the user.'}
+                : confirmAction.type === 'REJECT'
+                  ? 'Rejecting will mark this request as REJECTED, leave the user’s existing password unchanged, and notify the user.'
+                  : 'Deleting this approved request removes only the request record from the moderation list. The user account and password will NOT be modified or deleted.'}
             </p>
 
-            <div>
-              <label
-                htmlFor="admin-reset-note"
-                className="block text-xs font-bold text-zinc-700 mb-1"
-              >
-                Optional Review Note
-              </label>
-              <textarea
-                id="admin-reset-note"
-                rows={2}
-                value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
-                placeholder="Add an internal/user note (optional)..."
-                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
-              />
-            </div>
+            {confirmAction.type !== 'DELETE' && (
+              <div>
+                <label
+                  htmlFor="admin-reset-note"
+                  className="block text-xs font-bold text-zinc-700 mb-1"
+                >
+                  Optional Review Note
+                </label>
+                <textarea
+                  id="admin-reset-note"
+                  rows={2}
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder="Add an internal/user note (optional)..."
+                  className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#064E3B]"
+                />
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
@@ -520,10 +563,15 @@ export const AdminPasswordResetRequestsPage: React.FC = () => {
                     <Check className="w-3.5 h-3.5" />
                     <span>{processingId ? 'Approving...' : 'Confirm Approve'}</span>
                   </>
-                ) : (
+                ) : confirmAction.type === 'REJECT' ? (
                   <>
                     <X className="w-3.5 h-3.5" />
                     <span>{processingId ? 'Rejecting...' : 'Confirm Reject'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{processingId ? 'Deleting...' : 'Confirm Delete'}</span>
                   </>
                 )}
               </button>

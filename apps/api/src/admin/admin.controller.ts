@@ -447,6 +447,16 @@ export class AdminController {
     );
   }
 
+  @ApiOperation({ summary: 'Soft-delete an approved story submission' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @Delete('submissions/:id')
+  deleteStorySubmission(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() actor: AuthPrincipal,
+  ) {
+    return this.adminService.deleteStorySubmission(id, actor.id);
+  }
+
   // ==========================================
   // PASSWORD RESET REQUESTS APPROVAL
   // ==========================================
@@ -486,5 +496,15 @@ export class AdminController {
       actor.id,
       input?.reviewNote,
     );
+  }
+
+  @ApiOperation({ summary: 'Soft-delete an approved password reset request' })
+  @Roles(UserRole.SUPER_ADMIN, UserRole.ADMIN)
+  @Delete('password-reset-requests/:id')
+  deletePasswordResetRequest(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @CurrentUser() actor: AuthPrincipal,
+  ) {
+    return this.adminService.deletePasswordResetRequest(id, actor.id);
   }
 }

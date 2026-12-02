@@ -485,6 +485,13 @@ export class KathaisolliApiClient {
         }>(`/admin/submissions/${id}/review`, data)
         .then((r) => r.data),
 
+    deleteStorySubmission: (id: string) =>
+      this.client
+        .delete<{ success: boolean; id: string; deletedAt: string; message: string }>(
+          `/admin/submissions/${id}`,
+        )
+        .then((r) => r.data),
+
     listPasswordResetRequests: (status?: string) =>
       this.client
         .get<{
@@ -535,6 +542,13 @@ export class KathaisolliApiClient {
           reviewNote: string | null;
           message: string;
         }>(`/admin/password-reset-requests/${id}/reject`, reviewNote ? { reviewNote } : {})
+        .then((r) => r.data),
+
+    deletePasswordResetRequest: (id: string) =>
+      this.client
+        .delete<{ success: boolean; id: string; deletedAt: string; message: string }>(
+          `/admin/password-reset-requests/${id}`,
+        )
         .then((r) => r.data),
   };
 

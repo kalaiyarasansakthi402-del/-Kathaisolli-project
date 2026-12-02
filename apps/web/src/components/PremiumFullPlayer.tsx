@@ -7,7 +7,6 @@ import {
   Pause,
   Clock,
   Heart,
-  List,
   ListMusic,
   X,
   Check,
@@ -452,47 +451,28 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
       {/* Main Centered Container */}
       <div className="relative z-10 w-full max-w-md sm:max-w-lg mx-auto px-5 sm:px-6 flex-1 flex flex-col justify-between gap-3 sm:gap-4">
         {/* ============================================================ */}
-        {/* 1. TOP HEADER: Minimize + Kathaisolli Branding + Titles      */}
+        {/* 1. TOP HEADER: Minimize + Chapter Title + Book Title         */}
         {/* ============================================================ */}
-        <header className="relative flex flex-col items-center text-center pt-1">
+        <header className="relative flex flex-col items-center text-center pt-1 pb-1">
           {/* Top-left downward arrow to minimize */}
           <button
             type="button"
             onClick={onMinimize}
-            className="absolute left-0 top-1 p-2 -ml-2 rounded-full text-white/90 hover:text-white hover:bg-white/10 active:scale-90 transition-all"
+            className="absolute left-0 top-0.5 p-2 -ml-2 rounded-full text-white/90 hover:text-white hover:bg-white/10 active:scale-90 transition-all"
             aria-label="Minimize player"
             title="சிறிதாக்கு (Minimize)"
           >
-            <ChevronDown className="w-7 h-7 stroke-[2.2]" />
+            <ChevronDown className="w-6 h-6 stroke-[2.2]" />
           </button>
 
-          {/* Kathaisolli Brand Emblem */}
-          <div className="flex flex-col items-center">
-            <OpenBookMark />
-            <div className="flex items-center gap-2.5 mt-0.5">
-              <MiniWaveBars isPlaying={isPlaying} />
-              <span className="text-base sm:text-lg font-bold font-tamil tracking-tight text-white">
-                கதைசொல்லி
-              </span>
-              <MiniWaveBars isPlaying={isPlaying} />
-            </div>
-            <span className="text-[11px] sm:text-xs font-medium tracking-wide text-[#C8D8CE] -mt-0.5">
-              Kathaisolli
-            </span>
-          </div>
-
           {/* Dynamic Chapter Title & Audiobook Title */}
-          <div className="mt-2.5 sm:mt-3 w-full px-6">
-            <h1 className="text-xl sm:text-2xl font-bold font-serif text-white leading-tight line-clamp-1">
+          <div className="w-full px-9 space-y-0.5">
+            <h1 className="text-base sm:text-xl font-bold font-serif text-white leading-snug line-clamp-1">
               {chapterTitle}
             </h1>
-            <div className="mt-1 flex items-center justify-center gap-1.5 min-w-0">
-              <LeafAccent className="w-3.5 h-3.5 shrink-0" />
-              <p className="text-xs sm:text-sm font-medium text-[#C8D8CE] font-tamil truncate max-w-[260px] sm:max-w-xs">
-                {bookTitle}
-              </p>
-              <LeafAccent className="w-3.5 h-3.5 shrink-0" flip />
-            </div>
+            <p className="text-xs sm:text-sm font-medium text-[#C8D8CE] font-tamil truncate mx-auto max-w-[260px] sm:max-w-sm">
+              {bookTitle}
+            </p>
           </div>
         </header>
 
@@ -557,7 +537,7 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
 
             {/* Realistic Silver Tonearm (Positioned Upper-Right, Does Not Spin) */}
             <div
-              className={`pointer-events-none absolute -top-2 -right-2 sm:-top-3 sm:-right-3 w-28 h-36 sm:w-32 sm:h-40 transition-transform duration-700 ease-in-out origin-[72%_18%] z-20 ${
+              className={`pointer-events-none absolute -top-5 -right-1 sm:-top-6 sm:-right-2 w-24 h-28 sm:w-28 sm:h-32 transition-transform duration-700 ease-in-out origin-[72%_18%] z-20 ${
                 isPlaying ? 'rotate-[4deg]' : '-rotate-[10deg]'
               }`}
               aria-hidden="true"
@@ -597,12 +577,10 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
           </div>
 
           {/* Author Section Directly Below Vinyl */}
-          <div className="mt-4 sm:mt-5 flex items-center justify-center gap-2 px-4">
-            <LeafAccent className="w-4 h-4 shrink-0" />
+          <div className="mt-4 sm:mt-5 flex items-center justify-center px-4">
             <p className="text-sm sm:text-base font-medium text-[#C8D8CE] font-tamil text-center truncate max-w-[260px] sm:max-w-sm">
               {authorDisplay}
             </p>
-            <LeafAccent className="w-4 h-4 shrink-0" flip />
           </div>
         </section>
 
@@ -859,17 +837,6 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
               title={isFavorited ? 'பிடித்ததிலிருந்து நீக்கு' : 'பிடித்ததில் சேர்'}
             >
               <Heart className={`w-5 h-5 sm:w-6 sm:h-6 ${isFavorited ? 'fill-current' : ''}`} />
-            </button>
-
-            {/* Queue / List Icon */}
-            <button
-              type="button"
-              onClick={() => setShowChapterDrawer(true)}
-              className="p-2 rounded-full text-white hover:text-[#00C878] active:scale-90 transition-all"
-              aria-label="Open chapter list"
-              title="அத்தியாயப் பட்டியல்"
-            >
-              <List className="w-5 h-5 sm:w-6 sm:h-6" />
             </button>
 
             {/* Tamil Chapter Playlist Pill Button */}

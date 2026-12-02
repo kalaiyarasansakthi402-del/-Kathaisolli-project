@@ -21,7 +21,7 @@ export const DisclaimerPage: React.FC = () => {
         </div>
 
         {/* Tamil Disclaimer */}
-        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm sm:text-base font-tamil text-[#173D2E]/90 dark:text-stone-200 leading-relaxed">
+        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm sm:text-base font-tamil text-[#173D2E]/90 dark:text-stone-200 leading-relaxed text-justify [&_h2]:text-left">
           <h2 className="text-lg sm:text-xl font-bold text-[#064E3B] dark:text-[#A7F3D0]">
             பொறுப்பு துறப்பு
           </h2>
@@ -43,7 +43,7 @@ export const DisclaimerPage: React.FC = () => {
         </section>
 
         {/* English Disclaimer */}
-        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm sm:text-base text-[#173D2E]/90 dark:text-stone-200 leading-relaxed">
+        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm sm:text-base text-[#173D2E]/90 dark:text-stone-200 leading-relaxed text-justify [&_h2]:text-left">
           <h2 className="text-lg sm:text-xl font-bold font-serif text-[#064E3B] dark:text-[#A7F3D0]">
             Disclaimer
           </h2>

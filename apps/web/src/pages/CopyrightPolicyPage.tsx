@@ -1,7 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { ShieldCheck } from 'lucide-react';
-
-type LanguageView = 'all' | 'ta' | 'en';
 
 const TAMIL_PROHIBITED = [
   'ஒலிப்புத்தகங்களைப் பதிவிறக்கம் செய்தல்.',
@@ -42,14 +40,9 @@ const ENGLISH_COMPLAINT_DETAILS = [
 ];
 
 export const CopyrightPolicyPage: React.FC = () => {
-  const [lang, setLang] = useState<LanguageView>('all');
-
   useEffect(() => {
     document.title = 'Copyright Policy (பதிப்புரிமைக் கொள்கை) | Kathaisolli';
   }, []);
-
-  const showTamil = lang === 'all' || lang === 'ta';
-  const showEnglish = lang === 'all' || lang === 'en';
 
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 bg-[#F7F8ED] dark:bg-[#03261C] text-[#173D2E] dark:text-[#F8F5E9] transition-colors">
@@ -64,41 +57,15 @@ export const CopyrightPolicyPage: React.FC = () => {
           <h1 className="text-3xl sm:text-4xl font-black font-serif text-[#064E3B] dark:text-[#F8F5E9] tracking-tight">
             Kathaisolli · கதைசொல்லி
           </h1>
-
-          {/* Language Switcher */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white dark:bg-[#083325] border border-[#E3DCBA] dark:border-[#124835] shadow-sm">
-            {[
-              { id: 'all', label: 'தமிழ் & English' },
-              { id: 'ta', label: 'தமிழ்' },
-              { id: 'en', label: 'English' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setLang(item.id as LanguageView)}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
-                  lang === item.id
-                    ? 'bg-[#064E3B] text-white shadow-sm'
-                    : 'text-[#173D2E] dark:text-[#C8D8CE] hover:bg-[#E8F0E2]/70 dark:hover:bg-[#0B3D2E]'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         {/* TAMIL COPYRIGHT POLICY */}
-        {showTamil && (
-          <article className="bg-white dark:bg-[#083325] rounded-[32px] p-6 sm:p-10 border-2 border-[#E3DCBA] dark:border-[#124835] shadow-xl space-y-7 font-tamil">
-            <div className="border-b border-[#E3DCBA] dark:border-[#124835] pb-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#00C878]">
-                தமிழ்
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-black text-[#064E3B] dark:text-[#F8F5E9] mt-1">
-                பதிப்புரிமைக் கொள்கை
-              </h2>
-            </div>
+        <article className="bg-white dark:bg-[#083325] rounded-[32px] p-6 sm:p-10 border-2 border-[#E3DCBA] dark:border-[#124835] shadow-xl space-y-7 font-tamil text-justify [&_h2]:text-left [&_h3]:text-left">
+          <div className="border-b border-[#E3DCBA] dark:border-[#124835] pb-4">
+            <h2 className="text-2xl sm:text-3xl font-black text-[#064E3B] dark:text-[#F8F5E9]">
+              பதிப்புரிமைக் கொள்கை
+            </h2>
+          </div>
 
             <section className="space-y-2.5 leading-relaxed text-sm sm:text-base text-[#173D2E]/90 dark:text-stone-200">
               <h3 className="text-lg sm:text-xl font-bold text-[#064E3B] dark:text-[#A7F3D0]">
@@ -195,19 +162,14 @@ export const CopyrightPolicyPage: React.FC = () => {
               </p>
             </section>
           </article>
-        )}
 
         {/* ENGLISH COPYRIGHT POLICY */}
-        {showEnglish && (
-          <article className="bg-white dark:bg-[#083325] rounded-[32px] p-6 sm:p-10 border-2 border-[#E3DCBA] dark:border-[#124835] shadow-xl space-y-7">
-            <div className="border-b border-[#E3DCBA] dark:border-[#124835] pb-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#00C878]">
-                English
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-black font-serif text-[#064E3B] dark:text-[#F8F5E9] mt-1">
-                COPYRIGHT POLICY
-              </h2>
-            </div>
+        <article className="bg-white dark:bg-[#083325] rounded-[32px] p-6 sm:p-10 border-2 border-[#E3DCBA] dark:border-[#124835] shadow-xl space-y-7 text-justify [&_h2]:text-left [&_h3]:text-left">
+          <div className="border-b border-[#E3DCBA] dark:border-[#124835] pb-4">
+            <h2 className="text-2xl sm:text-3xl font-black font-serif text-[#064E3B] dark:text-[#F8F5E9]">
+              COPYRIGHT POLICY
+            </h2>
+          </div>
 
             <section className="space-y-2.5 leading-relaxed text-sm sm:text-base text-[#173D2E]/90 dark:text-stone-200">
               <h3 className="text-lg sm:text-xl font-bold font-serif text-[#064E3B] dark:text-[#A7F3D0]">
@@ -307,7 +269,6 @@ export const CopyrightPolicyPage: React.FC = () => {
               </p>
             </section>
           </article>
-        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Play, Pause, Heart, Bookmark, Share2, Clock, Headphones, Star, AlertCircle, RefreshCw, Check } from 'lucide-react';
+import { Play, Pause, Heart, Bookmark, Clock, Headphones, AlertCircle, RefreshCw } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePlayer, type PlayingTrack } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
@@ -12,7 +12,6 @@ export const StoryDetailsPage: React.FC = () => {
   const { user, api } = useAuth();
   const { currentEpisode, isPlaying, playEpisode, pause } = usePlayer();
   const queryClient = useQueryClient();
-  const [copied, setCopied] = useState(false);
 
   // Fallback to static catalog if backend API has no match or is unavailable
   const catalogBook = React.useMemo(() => {
@@ -140,12 +139,6 @@ export const StoryDetailsPage: React.FC = () => {
     }
   };
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   // Flatten all episodes across seasons
   const allEpisodes = story?.seasons
     ? story.seasons.flatMap((s: any) => s.episodes || [])
@@ -225,10 +218,6 @@ export const StoryDetailsPage: React.FC = () => {
             <span className="px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 text-xs font-semibold">
               {story.language?.nativeName || story.language?.name || 'தமிழ்'}
             </span>
-            <span className="flex items-center gap-1 text-xs font-bold text-amber-500">
-              <Star className="h-3.5 w-3.5 fill-current" />
-              4.9
-            </span>
           </div>
 
           {/* Story Metadata */}
@@ -242,12 +231,6 @@ export const StoryDetailsPage: React.FC = () => {
                 <div>
                   <span className="text-zinc-400">எழுத்தாளர்:</span>{' '}
                   <strong className="text-zinc-900 dark:text-zinc-100 font-serif">{story.authorName}</strong>
-                </div>
-              )}
-              {story.narratorName && (
-                <div>
-                  <span className="text-zinc-400">குரல்:</span>{' '}
-                  <strong className="text-zinc-900 dark:text-zinc-100 font-serif">{story.narratorName}</strong>
                 </div>
               )}
             </div>
@@ -329,15 +312,6 @@ export const StoryDetailsPage: React.FC = () => {
               >
                 <Bookmark className={`h-5 w-5 ${isSaved ? 'fill-current text-emerald-600 dark:text-emerald-400' : ''}`} />
                 <span>{isSaved ? 'சேமிக்கப்பட்டது (Saved)' : 'நூலகத்தில் சேமி (Save)'}</span>
-              </button>
-
-              {/* Share Button */}
-              <button
-                onClick={handleShare}
-                className="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 transition-colors"
-                title="பகிர்க"
-              >
-                {copied ? <Check className="h-5 w-5 text-emerald-600" /> : <Share2 className="h-5 w-5" />}
               </button>
             </div>
           </div>

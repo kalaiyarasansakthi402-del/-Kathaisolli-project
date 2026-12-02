@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Play, Headphones, BookOpen, Star, Bookmark } from 'lucide-react';
+import { Play, Headphones, BookOpen, Bookmark } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
 import { isBookSaved, toggleSaveBook } from '../services/userLibrary';
@@ -212,15 +212,11 @@ export const StoryCard: React.FC<StoryCardProps> = ({
           </p>
         </div>
 
-        {/* Meta: Duration, Rating */}
+        {/* Meta: Duration */}
         <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 pt-2.5 border-t border-[#E3DCBA]/60 dark:border-[#124835]">
           <span className="flex items-center gap-1 font-medium font-tamil">
             <Headphones className="h-3.5 w-3.5 text-[#166534] dark:text-emerald-400" />
             {formattedDuration}
-          </span>
-          <span className="flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
-            <Star className="h-3.5 w-3.5 fill-current" />
-            {rating}
           </span>
         </div>
 

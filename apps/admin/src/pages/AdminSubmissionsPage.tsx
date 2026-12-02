@@ -12,6 +12,7 @@ import {
   X,
   SearchCheck,
   PlusCircle,
+  Trash2,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
@@ -104,8 +105,10 @@ export const AdminSubmissionsPage: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<StorySubmissionItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StorySubmissionItem | null>(null);
   const [modalNote, setModalNote] = useState('');
 
   const loadSubmissions = async () => {
@@ -164,13 +167,39 @@ export const AdminSubmissionsPage: React.FC = () => {
     try {
       setActionId(id);
       setError(null);
+      setNotice(null);
       await api.admin.reviewStorySubmission(id, {
         status,
         reviewNote: trimmed || undefined,
       });
+      setNotice(`Submission marked as ${status.replace('_', ' ')}.`);
       await loadSubmissions();
     } catch (err: any) {
       setError(err?.response?.data?.message || err?.message || 'Failed to update review status.');
+    } finally {
+      setActionId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      setActionId(deleteTarget.id);
+      setError(null);
+      setNotice(null);
+      const res = await api.admin.deleteStorySubmission(deleteTarget.id);
+      setNotice(res.message || `Deleted approved submission "${deleteTarget.bookTitle}".`);
+      if (selectedItem?.id === deleteTarget.id) {
+        setSelectedItem(null);
+      }
+      setDeleteTarget(null);
+      await loadSubmissions();
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ||
+          err?.message ||
+          'Failed to delete approved story submission.',
+      );
     } finally {
       setActionId(null);
     }
@@ -252,9 +281,36 @@ export const AdminSubmissionsPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-          <span>{error}</span>
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="p-1 rounded hover:bg-rose-100 text-rose-600"
+            aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
+      {notice && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#064E3B] text-xs sm:text-sm flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span>{notice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="p-1 rounded hover:bg-emerald-100 text-emerald-700"
+            aria-label="Dismiss notice"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -344,6 +400,21 @@ export const AdminSubmissionsPage: React.FC = () => {
                           >
                             <XCircle className="w-3.5 h-3.5" />
                           </button>
+                          {item.status === 'APPROVED' && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                setError(null);
+                                setDeleteTarget(item);
+                              }}
+                              title="Delete Approved Submission"
+                              aria-label={`Delete ${item.bookTitle}`}
+                              className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -471,6 +542,17 @@ export const AdminSubmissionsPage: React.FC = () => {
                 <XCircle className="w-3.5 h-3.5" />
                 <span>Reject</span>
               </button>
+              {selectedItem.status === 'APPROVED' && (
+                <button
+                  type="button"
+                  disabled={actionId === selectedItem.id}
+                  onClick={() => setDeleteTarget(selectedItem)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold disabled:opacity-50 ml-auto"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              )}
             </div>
 
             {selectedItem.statusHistory && selectedItem.statusHistory.length > 0 && (
@@ -494,6 +576,68 @@ export const AdminSubmissionsPage: React.FC = () => {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+      {/* Delete Approved Submission Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => actionId !== deleteTarget.id && setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-3xl p-6 space-y-4 border border-rose-200 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-black font-serif text-rose-800">
+                Delete Approved Submission?
+              </h3>
+              <button
+                type="button"
+                disabled={actionId === deleteTarget.id}
+                onClick={() => setDeleteTarget(null)}
+                className="p-1.5 rounded-full hover:bg-gray-100 text-gray-500"
+                aria-label="Close delete confirmation"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-rose-50/70 border border-rose-100 text-xs space-y-1">
+              <p>
+                <span className="font-bold text-gray-800">Book Title:</span>{' '}
+                <span className="font-semibold text-[#064E3B]">{deleteTarget.bookTitle}</span>
+              </p>
+              <p>
+                <span className="font-bold text-gray-800">Submitted By:</span>{' '}
+                {deleteTarget.userName} ({deleteTarget.email})
+              </p>
+            </div>
+
+            <p className="text-xs text-gray-600 leading-relaxed">
+              This will remove the approved submission record from the moderation list and update dashboard counts while preserving audit history. Published audiobooks in the catalog will not be affected.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={actionId === deleteTarget.id}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={actionId === deleteTarget.id}
+                onClick={handleConfirmDelete}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{actionId === deleteTarget.id ? 'Deleting...' : 'Confirm Delete'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

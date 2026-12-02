@@ -786,8 +786,22 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           audio.load();
 
           if (startPosition > 0) {
-            audio.currentTime = startPosition;
             setCurrentTime(startPosition);
+            const restorePosition = () => {
+              try {
+                if (isFinite(audio.duration) && startPosition < audio.duration) {
+                  audio.currentTime = startPosition;
+                } else if (!isFinite(audio.duration)) {
+                  audio.currentTime = startPosition;
+                }
+              } catch {}
+              audio.removeEventListener('loadedmetadata', restorePosition);
+            };
+            if (audio.readyState >= 1) {
+              restorePosition();
+            } else {
+              audio.addEventListener('loadedmetadata', restorePosition);
+            }
           }
 
           // Requirement 3: Starts playing the next audio automatically
@@ -796,7 +810,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             setIsPlaying(false);
             if (playErr.name !== 'AbortError') {
               console.warn('[Player] Audio play interrupted:', playErr.message);
-              setPlaybackError('ஆடியோ இயக்க முடியவில்லை (Audio playback interrupted).');
+              setPlaybackError(
+                playErr.name === 'NotAllowedError'
+                  ? 'உலாவி ஆடியோ இயக்கத்தைத் தடுத்துள்ளது. Play பொத்தானை அழுத்தவும்.'
+                  : 'ஆடியோ இயக்க முடியவில்லை (Audio playback interrupted).',
+              );
             }
           });
         }

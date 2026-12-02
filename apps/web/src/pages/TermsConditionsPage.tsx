@@ -19,7 +19,7 @@ export const TermsConditionsPage: React.FC = () => {
         </div>
 
         {/* Tamil Terms & Conditions (10 Sections) */}
-        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm font-tamil text-[#173D2E]/90 dark:text-stone-200 leading-relaxed">
+        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm font-tamil text-[#173D2E]/90 dark:text-stone-200 leading-relaxed text-justify [&_h2]:text-left [&_h3]:text-left">
           <h2 className="text-xl font-bold text-[#064E3B] dark:text-[#A7F3D0]">
             விதிமுறைகளும் நிபந்தனைகளும்
           </h2>
@@ -85,7 +85,7 @@ export const TermsConditionsPage: React.FC = () => {
         </section>
 
         {/* English Terms & Conditions (10 Sections) */}
-        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm text-[#173D2E]/90 dark:text-stone-200 leading-relaxed">
+        <section className="bg-white dark:bg-[#083325] p-6 sm:p-8 rounded-3xl border border-[#E3DCBA] dark:border-[#124835] shadow-sm space-y-4 text-sm text-[#173D2E]/90 dark:text-stone-200 leading-relaxed text-justify [&_h2]:text-left [&_h3]:text-left">
           <h2 className="text-xl font-bold font-serif text-[#064E3B] dark:text-[#A7F3D0]">
             Terms &amp; Conditions
           </h2>

@@ -139,15 +139,15 @@ export const AudioPlayer: React.FC = () => {
             <div className="flex items-center gap-2 flex-shrink-0">
               <button
                 onClick={togglePlay}
-                className="w-8 h-8 rounded-full bg-[#A7F3D0] hover:bg-[#6EE7B7] text-[#064E3B] flex items-center justify-center shadow transition-transform hover:scale-105 active:scale-95"
+                className="w-7 h-7 rounded-full bg-[#A7F3D0] hover:bg-[#6EE7B7] text-[#064E3B] flex items-center justify-center shadow transition-transform hover:scale-105 active:scale-95"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isBuffering ? (
-                  <div className="w-3.5 h-3.5 border-2 border-[#064E3B] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-3 h-3 border-2 border-[#064E3B] border-t-transparent rounded-full animate-spin" />
                 ) : isPlaying ? (
-                  <Pause className="w-4 h-4 fill-current" />
+                  <Pause className="w-3.5 h-3.5 fill-current" />
                 ) : (
-                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                 )}
               </button>
 
@@ -174,11 +174,11 @@ export const AudioPlayer: React.FC = () => {
               <button
                 type="button"
                 onClick={stop}
-                className="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow transition-colors"
+                className="w-6 h-6 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow transition-colors"
                 title="பிளேயரை மூடு (Close player)"
                 aria-label="Close player"
               >
-                <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                <X className="w-3 h-3 stroke-[2.5]" />
               </button>
             </div>
           </div>
@@ -197,9 +197,9 @@ export const AudioPlayer: React.FC = () => {
             onClick={stop}
             aria-label="Close audio player"
             title="பிளேயரை மூடு (Close player)"
-            className="absolute -top-3.5 right-3 z-50 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-lg border-2 border-[#FAF7EE] dark:border-[#03261C] flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
+            className="absolute -top-2.5 right-2.5 z-50 w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-rose-600 hover:bg-rose-700 text-white shadow-md border border-[#FAF7EE] dark:border-[#03261C] flex items-center justify-center transition-transform hover:scale-105 active:scale-95"
           >
-            <X className="w-4 h-4 stroke-[2.5]" />
+            <X className="w-3 h-3 stroke-[2.5]" />
           </button>
           {/* Top edge scrubber progress bar - always interactive */}
           <div
@@ -220,7 +220,7 @@ export const AudioPlayer: React.FC = () => {
             </div>
           )}
 
-          <div className="max-w-7xl mx-auto px-2.5 min-[375px]:px-3 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-1.5 min-[375px]:gap-2 sm:gap-4">
+          <div className="max-w-7xl mx-auto px-2.5 min-[375px]:px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 min-[375px]:gap-2 sm:gap-4">
             {/* Left: Book Cover & Metadata (Scales gracefully on mobile) */}
             <div
               className="flex items-center gap-2 sm:gap-3 min-w-0 cursor-pointer flex-1 sm:flex-initial group sm:max-w-[240px] lg:max-w-xs"
@@ -280,15 +280,15 @@ export const AudioPlayer: React.FC = () => {
 
                 <button
                   onClick={togglePlay}
-                  className="w-10 h-10 rounded-full bg-[#A7F3D0] hover:bg-[#6EE7B7] text-[#064E3B] flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 flex-shrink-0"
+                  className="w-8 h-8 rounded-full bg-[#A7F3D0] hover:bg-[#6EE7B7] text-[#064E3B] flex items-center justify-center shadow-md transition-transform hover:scale-105 active:scale-95 flex-shrink-0"
                   aria-label={isPlaying ? 'Pause' : 'Play'}
                 >
                   {isBuffering ? (
-                    <div className="w-4 h-4 border-2 border-[#064E3B] border-t-transparent rounded-full animate-spin" />
+                    <div className="w-3.5 h-3.5 border-2 border-[#064E3B] border-t-transparent rounded-full animate-spin" />
                   ) : isPlaying ? (
-                    <Pause className="w-5 h-5 fill-current" />
+                    <Pause className="w-4 h-4 fill-current" />
                   ) : (
-                    <Play className="w-5 h-5 fill-current ml-0.5" />
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
                   )}
                 </button>
 
@@ -341,61 +341,61 @@ export const AudioPlayer: React.FC = () => {
             </div>
 
             {/* Mobile Controls Right: Compact, touch-friendly, no overflow */}
-            <div className="flex sm:hidden items-center gap-0.5 min-[375px]:gap-1.5 flex-shrink-0">
+            <div className="flex sm:hidden items-center gap-0.5 min-[375px]:gap-1 flex-shrink-0">
               <button
                 onClick={playPrevious}
                 disabled={!hasPrevious}
-                className={`p-2 rounded-full transition-colors ${
+                className={`p-1.5 rounded-full transition-colors ${
                   hasPrevious ? 'text-white active:bg-white/10' : 'text-stone-500 opacity-40 cursor-not-allowed'
                 }`}
                 title="முந்தையது"
                 aria-label="Previous"
               >
-                <SkipBack className="w-4 h-4 fill-current" />
+                <SkipBack className="w-3.5 h-3.5 fill-current" />
               </button>
 
               <button
                 onClick={togglePlay}
-                className="w-9 h-9 rounded-full bg-[#A7F3D0] active:bg-[#6EE7B7] text-[#064E3B] flex items-center justify-center shadow-md active:scale-95 transition-transform"
+                className="w-8 h-8 rounded-full bg-[#A7F3D0] active:bg-[#6EE7B7] text-[#064E3B] flex items-center justify-center shadow-md active:scale-95 transition-transform"
                 aria-label={isPlaying ? 'Pause' : 'Play'}
               >
                 {isBuffering ? (
-                  <div className="w-3.5 h-3.5 border-2 border-[#064E3B] border-t-transparent rounded-full animate-spin" />
+                  <div className="w-3 h-3 border-2 border-[#064E3B] border-t-transparent rounded-full animate-spin" />
                 ) : isPlaying ? (
-                  <Pause className="w-4 h-4 fill-current" />
+                  <Pause className="w-3.5 h-3.5 fill-current" />
                 ) : (
-                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                 )}
               </button>
 
               <button
                 onClick={playNext}
                 disabled={!hasNext}
-                className={`p-2 rounded-full transition-colors ${
+                className={`p-1.5 rounded-full transition-colors ${
                   hasNext ? 'text-white active:bg-white/10' : 'text-stone-500 opacity-40 cursor-not-allowed'
                 }`}
                 title="அடுத்தது"
                 aria-label="Next"
               >
-                <SkipForward className="w-4 h-4 fill-current" />
+                <SkipForward className="w-3.5 h-3.5 fill-current" />
               </button>
 
               <button
                 onClick={handleOpenPlayer}
-                className="p-2 rounded-full text-[#86EFAC] active:text-white"
+                className="p-1.5 rounded-full text-[#86EFAC] active:text-white"
                 title="முழு பிளேயர்"
                 aria-label="Open full player"
               >
-                <Maximize2 className="w-4 h-4" />
+                <Maximize2 className="w-3.5 h-3.5" />
               </button>
 
               <button
                 onClick={toggleCollapse}
-                className="p-1.5 rounded-full text-[#86EFAC] active:text-white"
+                className="p-1 rounded-full text-[#86EFAC] active:text-white"
                 title="சுருக்கு"
                 aria-label="Collapse"
               >
-                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-3.5 h-3.5" />
               </button>
             </div>
 

@@ -1831,7 +1831,12 @@ export class AdminService {
       take: 250,
     });
 
-    const allItems = logs.map((log) => {
+    const activeLogs = logs.filter((log) => {
+      const d = (log.details as Record<string, any>) || {};
+      return !d.deletedAt;
+    });
+
+    const allItems = activeLogs.map((log) => {
       const d = (log.details as Record<string, any>) || {};
       return {
         id: log.targetId || log.id,
@@ -1888,6 +1893,10 @@ export class AdminService {
     }
 
     const d = (log.details as Record<string, any>) || {};
+    if (d.deletedAt) {
+      throw new NotFoundException(`Story submission "${submissionId}" not found.`);
+    }
+
     const storagePath = String(d.storagePath || '');
     if (!storagePath.startsWith('submissions/') || !storagePath.toLowerCase().endsWith('.zip')) {
       throw new BadRequestException('Invalid submission archive path.');
@@ -1900,19 +1909,40 @@ export class AdminService {
       );
     }
 
-    const [signedUrl] = await storage
-      .bucket()
-      .file(storagePath)
-      .getSignedUrl({
+    try {
+      const file = storage.bucket().file(storagePath);
+      const [exists] = await file.exists();
+      if (!exists) {
+        throw new NotFoundException(
+          'The submitted ZIP archive was not found in storage.',
+        );
+      }
+
+      const [signedUrl] = await file.getSignedUrl({
         action: 'read',
         expires: Date.now() + 15 * 60 * 1000,
       });
 
-    return {
-      url: signedUrl,
-      fileName: d.fileName || 'submission.zip',
-      expiresInSeconds: 900,
-    };
+      return {
+        url: signedUrl,
+        fileName: d.fileName || 'submission.zip',
+        expiresInSeconds: 900,
+      };
+    } catch (err: any) {
+      if (
+        err instanceof NotFoundException ||
+        err instanceof BadRequestException ||
+        err instanceof ServiceUnavailableException
+      ) {
+        throw err;
+      }
+      console.error(
+        `[AdminService] Failed to generate signed download URL for submission ${submissionId}: ${err?.message || err}`,
+      );
+      throw new ServiceUnavailableException(
+        'Unable to generate a signed download link for this ZIP archive. Please verify storage configuration.',
+      );
+    }
   }
 
   async reviewStorySubmission(
@@ -1984,6 +2014,49 @@ export class AdminService {
     };
   }
 
+  async deleteStorySubmission(submissionId: string, actorId?: string) {
+    const log = await this.prisma.auditLog.findFirst({
+      where: {
+        action: 'STORY_SUBMISSION',
+        targetType: 'StorySubmission',
+        targetId: submissionId,
+      },
+    });
+    const existingDetails = (log?.details as Record<string, any>) || {};
+    if (!log || existingDetails.deletedAt) {
+      throw new NotFoundException(`Story submission "${submissionId}" not found.`);
+    }
+
+    const currentStatus = String(existingDetails.status || 'PENDING_REVIEW').toUpperCase();
+    if (currentStatus !== 'APPROVED') {
+      throw new BadRequestException('Only approved story submissions can be deleted.');
+    }
+
+    const deletedAt = new Date().toISOString();
+    await this.prisma.auditLog.update({
+      where: { id: log.id },
+      data: {
+        details: {
+          ...existingDetails,
+          deletedAt,
+          deletedById: actorId || null,
+        },
+      },
+    });
+
+    await this.logActivity(actorId, 'STORY_SUBMISSION_DELETED', 'StorySubmission', submissionId, {
+      bookTitle: existingDetails.bookTitle || null,
+      userName: existingDetails.userName || null,
+    });
+
+    return {
+      success: true,
+      id: submissionId,
+      deletedAt,
+      message: 'Approved story submission deleted.',
+    };
+  }
+
   // ==========================================
   // 11. PASSWORD RESET REQUESTS APPROVAL
   // ==========================================
@@ -2009,7 +2082,12 @@ export class AdminService {
       take: 250,
     });
 
-    const allItems = logs.map((log: any) => {
+    const activeLogs = logs.filter((log: any) => {
+      const d = (log.details as Record<string, any>) || {};
+      return !d.deletedAt;
+    });
+
+    const allItems = activeLogs.map((log: any) => {
       const d = (log.details as Record<string, any>) || {};
       const rawStatus = String(d.status || 'PENDING').toUpperCase();
       const normalizedStatus = (
@@ -2224,6 +2302,54 @@ export class AdminService {
       reviewedAt,
       reviewNote: trimmedNote,
       message: 'Password reset request rejected. Existing password remains unchanged.',
+    };
+  }
+
+  async deletePasswordResetRequest(requestId: string, actorId: string) {
+    const log = await this.prisma.auditLog.findFirst({
+      where: {
+        id: requestId,
+        action: 'PASSWORD_RESET_REQUESTED',
+        targetType: 'User',
+      },
+    });
+    const existingDetails = (log?.details as Record<string, any>) || {};
+    if (!log || existingDetails.deletedAt) {
+      throw new NotFoundException(`Password reset request "${requestId}" not found.`);
+    }
+
+    const currentStatus = String(existingDetails.status || 'PENDING').toUpperCase();
+    if (currentStatus !== 'APPROVED') {
+      throw new BadRequestException('Only approved password reset requests can be deleted.');
+    }
+
+    // Scrub any sensitive pending hash if present and soft-delete without touching User account
+    const { pendingPasswordHash: _scrubbed, ...safeDetails } = existingDetails;
+    const deletedAt = new Date().toISOString();
+
+    await this.prisma.auditLog.update({
+      where: { id: log.id },
+      data: {
+        details: {
+          ...safeDetails,
+          deletedAt,
+          deletedById: actorId,
+        },
+      },
+    });
+
+    const targetUserId = log.userId || log.targetId;
+    await this.logActivity(actorId, 'PASSWORD_RESET_DELETED', 'User', targetUserId || undefined, {
+      requestId: log.id,
+      username: safeDetails.username || null,
+      email: safeDetails.email || null,
+    });
+
+    return {
+      success: true,
+      id: log.id,
+      deletedAt,
+      message: 'Approved password reset request deleted safely without affecting the user account.',
     };
   }
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Headphones,
   BookOpen,
@@ -44,6 +44,7 @@ function formatRemainingTime(remainingSec: number): string {
 }
 
 export const HomePage: React.FC = () => {
+  const navigate = useNavigate();
   const { user, api } = useAuth();
   const { playEpisode } = usePlayer();
   const [savedBooks, setSavedBooks] = useState<SavedBookItem[]>(() =>
@@ -173,6 +174,7 @@ export const HomePage: React.FC = () => {
       },
       book.id,
     );
+    navigate('/player');
   };
 
   return (
@@ -206,9 +208,9 @@ export const HomePage: React.FC = () => {
 
                 {/* Hero Feature List */}
                 <div className="flex flex-col gap-3 pt-1">
-                  <div className="flex items-center gap-3 text-sm sm:text-base font-semibold text-[#FACC15] tracking-wide">
+                  <div className="flex items-center gap-3 text-sm sm:text-base font-medium text-stone-100">
                     <span
-                      className="w-5 h-5 flex items-center justify-center shrink-0"
+                      className="w-5 h-5 flex items-center justify-center shrink-0 text-[#FACC15]"
                       aria-hidden="true"
                     >
                       <svg
@@ -228,9 +230,9 @@ export const HomePage: React.FC = () => {
                         <rect x="13.75" y="10.5" width="2.75" height="9.5" rx="0.6" />
                       </svg>
                     </span>
-                    <span>It&apos;s the audiobook library</span>
+                    <span>It&apos;s the Audiobook Bibliotheca</span>
                   </div>
-                  <div className="flex items-center gap-3 text-sm sm:text-base text-stone-100">
+                  <div className="flex items-center gap-3 text-sm sm:text-base font-medium text-stone-100">
                     <span
                       className="w-5 h-5 flex items-center justify-center shrink-0 text-[#FACC15]"
                       aria-hidden="true"
@@ -239,7 +241,7 @@ export const HomePage: React.FC = () => {
                     </span>
                     <span>Thousands of Tamil Stories</span>
                   </div>
-                  <div className="flex items-center gap-3 text-sm sm:text-base text-stone-100">
+                  <div className="flex items-center gap-3 text-sm sm:text-base font-medium text-stone-100">
                     <span
                       className="w-5 h-5 flex items-center justify-center shrink-0 text-[#FACC15]"
                       aria-hidden="true"
@@ -248,7 +250,7 @@ export const HomePage: React.FC = () => {
                     </span>
                     <span>Classical to Modern Literature</span>
                   </div>
-                  <div className="flex items-center gap-3 text-sm sm:text-base text-stone-100">
+                  <div className="flex items-center gap-3 text-sm sm:text-base font-medium text-stone-100">
                     <span
                       className="w-5 h-5 flex items-center justify-center shrink-0 text-[#FACC15]"
                       aria-hidden="true"
@@ -345,7 +347,7 @@ export const HomePage: React.FC = () => {
                     </p>
                   </div>
                   <Link
-                    to="/my-library?tab=history"
+                    to="/my-library"
                     className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#064E3B] dark:text-[#A7F3D0] hover:underline shrink-0"
                   >
                     <span>My Library</span>
