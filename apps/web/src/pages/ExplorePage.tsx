@@ -18,6 +18,7 @@ import { StoryCard } from '../components/StoryCard';
 import { EmptyState } from '../components/EmptyState';
 import { StoryGridSkeleton } from '../components/LoadingSkeleton';
 import { useAuth } from '../context/AuthContext';
+import { AdSenseContainer } from '../components/ads/AdSenseContainer';
 import {
   COMPLETE_LIBRARY_CATALOG,
   LIBRARY_CATEGORIES,
@@ -533,6 +534,8 @@ export const ExplorePage: React.FC = () => {
           </button>
         </div>
       )}
+
+      <AdSenseContainer placement="explore" />
     </div>
   );
 };

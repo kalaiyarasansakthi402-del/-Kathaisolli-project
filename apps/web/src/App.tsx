@@ -8,6 +8,8 @@ import { Footer } from './components/Footer';
 import { AudioPlayer } from './components/AudioPlayer';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ConsentBanner } from './components/ads/ConsentBanner';
+import { useAdSense } from './hooks/useAdSense';
 
 // Resilient lazy route loader with automatic retry on chunk fetch failure
 const lazyWithRetry = <T extends { default: React.ComponentType<any> }>(
@@ -87,6 +89,7 @@ const queryClient = new QueryClient({
 const AppContent: React.FC = () => {
   const location = useLocation();
   const { currentTrack } = usePlayer();
+  useAdSense();
   const isDedicatedPlayerPage = location.pathname === '/player';
   const isHomePage = location.pathname === '/' || location.pathname === '/home';
   const showFooter = isHomePage || location.pathname === '/contact';
@@ -208,6 +211,8 @@ const AppContent: React.FC = () => {
 
       {/* Global Mini Player docked at the bottom (hidden on dedicated player page, home page, and auth pages) */}
       {!isDedicatedPlayerPage && !isHomePage && !isAuthPage && <AudioPlayer />}
+
+      <ConsentBanner />
 
       {showFooter && <Footer />}
     </div>

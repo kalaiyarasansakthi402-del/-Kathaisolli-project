@@ -25,6 +25,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
+import { AdSenseContainer } from '../components/ads/AdSenseContainer';
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
@@ -724,6 +725,10 @@ export const LandingPage: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+        <AdSenseContainer placement="landing" />
+      </div>
     </div>
   );
 };

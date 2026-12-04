@@ -6,6 +6,7 @@ import { StoryCard } from '../components/StoryCard';
 import { EmptyState } from '../components/EmptyState';
 import { StoryGridSkeleton } from '../components/LoadingSkeleton';
 import { useAuth } from '../context/AuthContext';
+import { AdSenseContainer } from '../components/ads/AdSenseContainer';
 import { COMPLETE_LIBRARY_CATALOG, type LibraryBook } from '../data/libraryCatalog';
 
 const POPULAR_SEARCH_TAGS = [
@@ -228,6 +229,8 @@ export const SearchPage: React.FC = () => {
               }}
             />
           )}
+
+          <AdSenseContainer placement="search" />
         </div>
       )}
 

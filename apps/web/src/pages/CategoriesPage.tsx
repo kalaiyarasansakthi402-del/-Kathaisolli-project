@@ -16,6 +16,7 @@ import { EmptyState } from '../components/EmptyState';
 import { StoryGridSkeleton } from '../components/LoadingSkeleton';
 import { useAuth } from '../context/AuthContext';
 import { usePlayer } from '../context/PlayerContext';
+import { AdSenseContainer } from '../components/ads/AdSenseContainer';
 
 export interface CategoryTab {
   id: string;
@@ -653,6 +654,8 @@ export const CategoriesPage: React.FC = () => {
               </button>
             </div>
           )}
+
+          <AdSenseContainer placement="categories" />
         </div>
       )}
     </div>

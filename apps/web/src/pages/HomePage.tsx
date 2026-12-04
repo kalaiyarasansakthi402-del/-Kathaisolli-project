@@ -11,6 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
 import { usePlayer } from '../context/PlayerContext';
+import { AdSenseContainer } from '../components/ads/AdSenseContainer';
 import {
   getProgress,
   getSavedBooks,
@@ -417,6 +418,8 @@ export const HomePage: React.FC = () => {
                 </div>
               </section>
             )}
+
+            <AdSenseContainer placement="home" />
           </div>
         )}
       </div>

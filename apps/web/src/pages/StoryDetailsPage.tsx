@@ -4,6 +4,7 @@ import { Play, Pause, Heart, Bookmark, Clock, Headphones, AlertCircle, RefreshCw
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePlayer, type PlayingTrack } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
+import { AdSenseContainer } from '../components/ads/AdSenseContainer';
 import { COMPLETE_LIBRARY_CATALOG, type LibraryBook } from '../data/libraryCatalog';
 import { isBookSaved, toggleSaveBook } from '../services/userLibrary';
 
@@ -207,9 +208,6 @@ export const StoryDetailsPage: React.FC = () => {
         <div className="flex-1 space-y-6 w-full">
           {/* Top Badges */}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-[#064E3B] text-[#A7F3D0] text-xs font-bold shadow-sm">
-              100% இலவசம்
-            </span>
             {story.category?.name && (
               <span className="px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
                 {story.category.name}
@@ -430,6 +428,8 @@ export const StoryDetailsPage: React.FC = () => {
           })}
         </div>
       </div>
+
+      <AdSenseContainer placement="storyDetails" />
     </div>
   );
 };

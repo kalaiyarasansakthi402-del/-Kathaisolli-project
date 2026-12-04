@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Heart } from 'lucide-react';
+import { withdrawAdConsent } from '../services/consent';
 
 export const Footer: React.FC = () => {
   return (
@@ -98,6 +99,15 @@ export const Footer: React.FC = () => {
                 >
                   Contact Us (எங்களைத் தொடர்புகொள்ள)
                 </Link>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => withdrawAdConsent()}
+                  className="hover:text-[#064E3B] dark:hover:text-[#A7F3D0] hover:underline transition-colors text-left"
+                >
+                  Ad &amp; Cookie Preferences
+                </button>
               </li>
             </ul>
           </div>
