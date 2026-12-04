@@ -244,6 +244,40 @@ export class KathaisolliApiClient {
       this.client
         .get<ContinueListeningItem[]>('/library/continue-listening')
         .then((r) => r.data),
+
+    getStoryProgress: (seriesId: string) =>
+      this.client
+        .get<{
+          seriesId: string;
+          totalChapters: number;
+          completedCount: number;
+          listeningCount: number;
+          unlistenedCount: number;
+          overallProgressPercent: number;
+          lastListenedEpisode: {
+            episodeId: string;
+            episodeNumber: number;
+            title: string;
+            durationSec: number;
+            positionSec: number;
+            completionPercentage: number;
+            isCompleted: boolean;
+            status: 'listened' | 'listening' | 'unlistened';
+            lastPlayedAt: string | null;
+          } | null;
+          episodes: Array<{
+            episodeId: string;
+            episodeNumber: number;
+            title: string;
+            durationSec: number;
+            positionSec: number;
+            completionPercentage: number;
+            isCompleted: boolean;
+            status: 'listened' | 'listening' | 'unlistened';
+            lastPlayedAt: string | null;
+          }>;
+        }>(`/library/stories/${seriesId}/progress`)
+        .then((r) => r.data),
   };
 
   // --- Playlists ---

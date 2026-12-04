@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { useAuth } from './AuthContext';
-import { updateListeningProgress, getProgress } from '../services/userLibrary';
+import {
+  updateListeningProgress,
+  getProgress,
+  COMPLETION_THRESHOLD,
+} from '../services/userLibrary';
 import { COMPLETE_LIBRARY_CATALOG, type LibraryBook } from '../data/libraryCatalog';
 
 export interface PlayingTrack {
@@ -394,7 +398,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const initialTrack = currentTrackRef.current;
     if (initialTrack) {
       const initialRawUrl = initialTrack.audioUrl || initialTrack.downloadUrl;
-      const savedProg = getProgress(initialTrack.episodeId);
+      const savedProg = getProgress(initialTrack.episodeId, userRef.current?.id);
       const savedPos = savedProg?.positionSec && savedProg.positionSec > 0 ? savedProg.positionSec : 0;
       if (savedPos > 0) {
         setCurrentTime(savedPos);
@@ -429,11 +433,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const now = Date.now();
       const track = currentTrackRef.current;
       const currentUser = userRef.current;
-      if (track && now - lastSyncRef.current > 4000) {
+      if (track && now - lastSyncRef.current > 3000) {
         lastSyncRef.current = now;
         const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : track.durationSec || 0;
-        
-        // Save locally to user library
+        const reached90 = dur > 0 && audio.currentTime >= dur * COMPLETION_THRESHOLD;
+
+        // Save locally to user library (isolated by userId)
         updateListeningProgress(
           track.seriesId || track.episodeId,
           track.episodeId,
@@ -441,6 +446,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           dur,
           track.title,
           currentUser?.id,
+          reached90,
         );
 
         // Sync to API backend if authenticated
@@ -450,6 +456,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               episodeId: track.episodeId,
               positionSec: Math.floor(audio.currentTime),
               durationSec: Math.floor(dur),
+              completedFlag: reached90 || undefined,
             })
             .catch(() => {});
         }
@@ -491,6 +498,31 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const onPause = () => {
       setIsPlaying(false);
       setIsBuffering(false);
+      const track = currentTrackRef.current;
+      const currentUser = userRef.current;
+      if (track) {
+        const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : track.durationSec || 0;
+        const reached90 = dur > 0 && audio.currentTime >= dur * COMPLETION_THRESHOLD;
+        updateListeningProgress(
+          track.seriesId || track.episodeId,
+          track.episodeId,
+          audio.currentTime,
+          dur,
+          track.title,
+          currentUser?.id,
+          reached90,
+        );
+        if (currentUser && apiRef.current?.library?.updateProgress) {
+          apiRef.current.library
+            .updateProgress({
+              episodeId: track.episodeId,
+              positionSec: Math.floor(audio.currentTime),
+              durationSec: Math.floor(dur),
+              completedFlag: reached90 || undefined,
+            })
+            .catch(() => {});
+        }
+      }
     };
 
     const onEnded = () => {
@@ -507,6 +539,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           dur,
           track.title,
           currentUser?.id,
+          true,
         );
 
         if (currentUser && apiRef.current?.library?.updateProgress) {
@@ -634,6 +667,39 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       console.warn('[Kathaisolli Audio Error]', msg, currentSrc);
     };
 
+    const flushProgressOnLeave = () => {
+      const track = currentTrackRef.current;
+      const currentUser = userRef.current;
+      if (!track) return;
+      const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : track.durationSec || 0;
+      const reached90 = dur > 0 && audio.currentTime >= dur * COMPLETION_THRESHOLD;
+      updateListeningProgress(
+        track.seriesId || track.episodeId,
+        track.episodeId,
+        audio.currentTime,
+        dur,
+        track.title,
+        currentUser?.id,
+        reached90,
+      );
+      if (currentUser && apiRef.current?.library?.updateProgress) {
+        apiRef.current.library
+          .updateProgress({
+            episodeId: track.episodeId,
+            positionSec: Math.floor(audio.currentTime),
+            durationSec: Math.floor(dur),
+            completedFlag: reached90 || undefined,
+          })
+          .catch(() => {});
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushProgressOnLeave();
+      }
+    };
+
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('durationchange', onDurationChange);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
@@ -645,9 +711,14 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     audio.addEventListener('pause', onPause);
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('error', onError);
+    window.addEventListener('beforeunload', flushProgressOnLeave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      flushProgressOnLeave();
       audio.pause();
+      window.removeEventListener('beforeunload', flushProgressOnLeave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('durationchange', onDurationChange);
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
@@ -699,6 +770,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               };
 
         // Requirement 2: Resolve chapter queue for next/previous navigation
+        let resolvedFallbackAudioUrl: string | null | undefined = null;
         if (customQueue && customQueue.length > 0) {
           setQueueState(customQueue);
           const idx =
@@ -708,6 +780,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   (t) => t.episodeId === track.episodeId || (t.id && t.id === track.id) || t.title === track.title,
                 );
           const safeIdx = idx >= 0 ? idx : 0;
+          resolvedFallbackAudioUrl = customQueue[safeIdx]?.audioUrl || customQueue[safeIdx]?.downloadUrl;
           setQueueIndex(safeIdx);
           try {
             localStorage.setItem('kathaisolli_queue', JSON.stringify(customQueue));
@@ -715,6 +788,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           } catch {}
         } else {
           const resolved = resolveTrackQueue(track, seriesId);
+          resolvedFallbackAudioUrl =
+            resolved.queue[resolved.index]?.audioUrl || resolved.queue[resolved.index]?.downloadUrl;
           setQueueState(resolved.queue);
           setQueueIndex(resolved.index);
           try {
@@ -740,15 +815,22 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           audio.pause();
         }
 
-        // 1. Direct audio URL (Firebase Storage or direct cloud stream)
-        let initialStreamUrl = track.audioUrl || track.downloadUrl;
+        // 1. Direct audio URL (avoid stale signed URLs by re-authorizing when signed params are present)
+        const rawUrl = track.audioUrl || track.downloadUrl || resolvedFallbackAudioUrl;
+        const isSignedUrl =
+          typeof rawUrl === 'string' &&
+          (rawUrl.includes('X-Amz-Signature=') ||
+            rawUrl.includes('GoogleAccessId=') ||
+            rawUrl.includes('Signature='));
+        let initialStreamUrl = isSignedUrl ? undefined : rawUrl;
 
-        // 2. If no direct streamUrl, fetch from backend playback authorization
+        // 2. Fetch fresh stream URL from public/optional-auth backend playback authorization
         if (!initialStreamUrl) {
           try {
             const authData = await api.playback.authorize(episodeId);
             initialStreamUrl = authData.audioUrl;
           } catch {
+            initialStreamUrl = rawUrl || undefined;
             console.warn('[Player] Backend stream authorization unavailable, checking fallback audio');
           }
         }
@@ -774,9 +856,37 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           episodeId,
         );
 
-        // Check if user has saved progress for this episode
-        const savedProg = getProgress(episodeId);
-        const startPosition = savedProg?.positionSec && savedProg.positionSec > 0 ? savedProg.positionSec : 0;
+        // Check if user has saved progress for this episode (user-isolated)
+        const savedProg = getProgress(episodeId, userRef.current?.id);
+        const effectiveDur = track.durationSec || savedProg?.durationSec || 0;
+        // If chapter was already completed (>=90%) and user replays it, start from 0 while preserving completed status
+        const startPosition =
+          savedProg?.positionSec &&
+          savedProg.positionSec > 0 &&
+          !(effectiveDur > 0 && savedProg.positionSec >= effectiveDur * COMPLETION_THRESHOLD)
+            ? savedProg.positionSec
+            : 0;
+
+        // Immediately record this chapter as latest listened for the story
+        updateListeningProgress(
+          track.seriesId || episodeId,
+          episodeId,
+          startPosition,
+          effectiveDur,
+          track.title,
+          userRef.current?.id,
+          Boolean(savedProg?.isCompleted),
+        );
+        if (userRef.current && apiRef.current?.library?.updateProgress) {
+          apiRef.current.library
+            .updateProgress({
+              episodeId,
+              positionSec: Math.floor(startPosition),
+              durationSec: Math.floor(effectiveDur),
+              completedFlag: savedProg?.isCompleted ? true : undefined,
+            })
+            .catch(() => {});
+        }
 
         if (audio) {
           setIsBuffering(true);
@@ -992,11 +1102,33 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const pause = () => audioRef.current?.pause();
 
   const stop = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current.removeAttribute('src');
-      audioRef.current.load();
+    const audio = audioRef.current;
+    const track = currentTrackRef.current;
+    if (audio && track) {
+      const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : track.durationSec || 0;
+      updateListeningProgress(
+        track.seriesId || track.episodeId,
+        track.episodeId,
+        audio.currentTime,
+        dur,
+        track.title,
+        userRef.current?.id,
+      );
+      if (userRef.current && apiRef.current?.library?.updateProgress) {
+        apiRef.current.library
+          .updateProgress({
+            episodeId: track.episodeId,
+            positionSec: Math.floor(audio.currentTime),
+            durationSec: Math.floor(dur),
+          })
+          .catch(() => {});
+      }
+    }
+    if (audio) {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.removeAttribute('src');
+      audio.load();
     }
     setCurrentTrack(null);
     setIsPlaying(false);
@@ -1029,6 +1161,20 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (audioRef.current) {
       audioRef.current.currentTime = seconds;
       setCurrentTime(seconds);
+      const track = currentTrackRef.current;
+      if (track) {
+        const dur = isFinite(audioRef.current.duration) && audioRef.current.duration > 0 ? audioRef.current.duration : track.durationSec || 0;
+        const reached90 = dur > 0 && seconds >= dur * COMPLETION_THRESHOLD;
+        updateListeningProgress(
+          track.seriesId || track.episodeId,
+          track.episodeId,
+          seconds,
+          dur,
+          track.title,
+          userRef.current?.id,
+          reached90,
+        );
+      }
     }
   };
 

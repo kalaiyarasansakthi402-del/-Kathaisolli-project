@@ -247,6 +247,9 @@ export const AudioPlayer: React.FC = () => {
                 </p>
                 <p className="text-[10px] sm:text-xs text-[#86EFAC]/80 truncate font-tamil">
                   {currentTrack.seriesTitle || currentTrack.narratorName || 'பாக்கியம் ராமசாமி'}
+                  <span className="sm:hidden font-mono ml-1.5 text-[#A7F3D0]/80">
+                    · {formatDuration(currentTime)}/{formatDuration(validDuration)}
+                  </span>
                 </p>
               </div>
             </div>

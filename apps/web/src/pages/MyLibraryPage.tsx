@@ -75,6 +75,20 @@ export const MyLibraryPage: React.FC = () => {
     enabled: !!user,
   });
 
+  const { data: apiHistory = [] } = useQuery({
+    queryKey: ['library', 'history', user?.id],
+    queryFn: async () => {
+      try {
+        return await api.library.getHistory();
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!user,
+    staleTime: 30 * 1000,
+    retry: false,
+  });
+
   if (isLoading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-3">
@@ -297,37 +311,89 @@ export const MyLibraryPage: React.FC = () => {
       {/* History Tab Content */}
       {activeTab === 'history' && (
         <div className="space-y-4 max-w-3xl">
-          <div className="p-4 rounded-2xl bg-white dark:bg-[#083325] border border-[#E3DCBA] dark:border-[#124835] flex items-center justify-between shadow-sm">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-xl bg-[#064E3B] flex items-center justify-center flex-shrink-0 border border-[#145642]">
-                <Headphones className="w-6 h-6 text-[#A7F3D0]" />
-              </div>
-              <div>
-                <h4 className="font-bold font-serif text-[#064E3B] dark:text-[#F8F5E9]">
-                  அர்த்தசாஸ்திரம் - அத்தியாயம் 1
-                </h4>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  கௌடில்யர் (சாணக்கியர்) · தமிழ் ஆடியோ உரை
-                </p>
-              </div>
+          {apiHistory.length === 0 ? (
+            <div className="text-center py-12 px-4 bg-white dark:bg-[#083325] rounded-2xl border border-[#E3DCBA] dark:border-[#124835] space-y-2">
+              <History className="w-8 h-8 text-[#064E3B]/40 dark:text-[#A7F3D0]/40 mx-auto" />
+              <p className="text-sm font-bold text-[#064E3B] dark:text-[#F8F5E9]">
+                கேட்ட வரலாறு எதுவும் இல்லை (No Listening History Yet)
+              </p>
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                நீங்கள் கேட்கும் அத்தியாயங்கள் இங்கே தானாகச் சேமிக்கப்படும்.
+              </p>
             </div>
-            <button
-              onClick={() =>
-                playEpisode({
-                  episodeId: 'arthashastram-ch1',
-                  title: 'அர்த்தசாஸ்திரம் - அத்தியாயம் 1',
-                  seriesTitle: 'அர்த்தசாஸ்திரம்',
-                  coverImageUrl: '/images/temple-sunset.jpg',
-                  narratorName: 'By Anzles Studio',
-                  audioUrl: '/audio/arthashastram_01.mp3',
-                  durationSec: 1456,
-                })
-              }
-              className="p-3 rounded-full bg-[#064E3B] text-white hover:bg-[#166534] transition-all"
-            >
-              <Play className="w-4 h-4 fill-current ml-0.5" />
-            </button>
-          </div>
+          ) : (
+            apiHistory.map((item: any) => {
+              const dur = Number(item.durationSec || 0);
+              const pos = Number(item.positionSec || 0);
+              const isCompleted = Boolean(item.isCompleted || item.completed);
+              const pct = isCompleted
+                ? 100
+                : dur > 0
+                  ? Math.min(99, Math.round((pos / dur) * 100))
+                  : 0;
+              return (
+                <div
+                  key={item.progressId || item.episode?.id}
+                  className="p-4 rounded-2xl bg-white dark:bg-[#083325] border border-[#E3DCBA] dark:border-[#124835] flex items-center justify-between gap-4 shadow-sm"
+                >
+                  <div className="flex items-center gap-4 min-w-0 flex-1">
+                    <div className="w-14 h-14 rounded-xl bg-[#064E3B] flex items-center justify-center flex-shrink-0 border border-[#145642] overflow-hidden">
+                      {item.series?.coverImage ? (
+                        <img
+                          src={item.series.coverImage}
+                          alt={item.series.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Headphones className="w-6 h-6 text-[#A7F3D0]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            isCompleted
+                              ? 'bg-emerald-100 dark:bg-emerald-900/60 text-[#064E3B] dark:text-[#A7F3D0]'
+                              : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
+                          {isCompleted ? 'கேட்டது (Listened)' : `தொடர்கிறது (Listening) · ${pct}%`}
+                        </span>
+                      </div>
+                      <h4 className="font-bold font-serif text-[#064E3B] dark:text-[#F8F5E9] truncate">
+                        {item.episode?.title || item.series?.title}
+                      </h4>
+                      <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
+                        {item.series?.title} · {formatDuration(pos)} / {formatDuration(dur)}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      playEpisode(
+                        {
+                          episodeId: item.episode.id,
+                          title: item.episode.title,
+                          seriesId: item.series.id,
+                          seriesTitle: item.series.title,
+                          coverImageUrl: item.series.coverImage,
+                          narratorName: item.series.authorName || item.series.narratorName || 'By Anzles Studio',
+                          audioUrl: item.episode.audioUrl,
+                          durationSec: dur,
+                        },
+                        item.series.id,
+                      )
+                    }
+                    className="p-3 rounded-full bg-[#064E3B] text-white hover:bg-[#166534] transition-all shrink-0"
+                    aria-label={`Play ${item.episode?.title || item.series?.title}`}
+                  >
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                  </button>
+                </div>
+              );
+            })
+          )}
         </div>
       )}
 

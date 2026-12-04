@@ -10,12 +10,15 @@ import {
   ListMusic,
   X,
   Check,
+  CheckCircle2,
+  Radio,
+  Circle,
 } from 'lucide-react';
 import { formatDuration } from '@kathaisolli/shared-utils';
 import { usePlayer, type PlayingTrack } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
 import { COMPLETE_LIBRARY_CATALOG, type LibraryBook } from '../data/libraryCatalog';
-import { isBookSaved, toggleSaveBook } from '../services/userLibrary';
+import { isBookSaved, toggleSaveBook, getChapterStatus, COMPLETION_THRESHOLD } from '../services/userLibrary';
 
 interface PremiumFullPlayerProps {
   onMinimize: () => void;
@@ -884,44 +887,95 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
             </div>
 
             {/* Chapter List */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            <div className="flex-1 overflow-y-auto p-3 space-y-2 overscroll-contain">
               {chapterList.map((ch, idx) => {
                 const isCurrent =
                   ch.episodeId === currentTrack?.episodeId ||
                   (ch.id && ch.id === currentTrack?.id) ||
                   idx === queueIndex;
+                const localStat = getChapterStatus(ch.episodeId, user?.id, isCurrent);
+                const effDur =
+                  (isCurrent && duration > 0 ? Math.floor(duration) : 0) ||
+                  localStat.durationSec ||
+                  ch.durationSec ||
+                  0;
+                const effPos = isCurrent ? Math.floor(currentTime) : localStat.positionSec;
+                const isCompleted =
+                  localStat.isCompleted ||
+                  (effDur > 0 && effPos >= effDur * COMPLETION_THRESHOLD);
+                const status: 'listened' | 'listening' | 'unlistened' = isCompleted
+                  ? 'listened'
+                  : isCurrent || localStat.status === 'listening'
+                    ? 'listening'
+                    : 'unlistened';
+                const pct = isCompleted
+                  ? 100
+                  : effDur > 0
+                    ? Math.min(99, Math.round((effPos / effDur) * 100))
+                    : 0;
+
                 return (
                   <button
                     key={`${ch.episodeId}-${idx}`}
                     type="button"
                     onClick={() => handleSelectChapter(ch, idx)}
-                    className={`w-full p-3 rounded-2xl flex items-center justify-between gap-3 text-left transition-all ${
+                    className={`w-full min-h-[58px] p-3.5 rounded-2xl flex items-center justify-between gap-3 text-left transition-all touch-manipulation active:scale-[0.99] ${
                       isCurrent
-                        ? 'bg-[#064E3B] border border-[#00C878]/70 text-white'
+                        ? 'bg-[#064E3B] border border-[#00C878]/80 text-white shadow-md'
                         : 'bg-[#020A06]/60 hover:bg-[#064E3B]/40 border border-transparent text-[#C8D8CE]'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div
                         className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
-                          isCurrent
-                            ? 'bg-[#00C878] text-[#020A06]'
-                            : 'bg-[#33483D]/60 text-[#C8D8CE]'
+                          status === 'listened'
+                            ? 'bg-[#00C878]/20 text-[#00C878] border border-[#00C878]/60'
+                            : isCurrent
+                              ? 'bg-[#00C878] text-[#020A06]'
+                              : 'bg-[#33483D]/60 text-[#C8D8CE]'
                         }`}
                       >
                         {isCurrent && isPlaying ? (
                           <Pause className="w-3.5 h-3.5 fill-current" />
+                        ) : status === 'listened' ? (
+                          <CheckCircle2 className="w-4 h-4" />
                         ) : (
                           idx + 1
                         )}
                       </div>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1 space-y-1">
                         <p className="text-xs sm:text-sm font-semibold font-tamil text-white truncate">
                           {ch.title}
                         </p>
-                        <p className="text-[11px] font-mono text-[#C8D8CE]/80">
-                          {formatDuration(ch.durationSec || 0)}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-[10px]">
+                          {status === 'listened' ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-[#00C878]">
+                              <CheckCircle2 className="w-3 h-3" />
+                              கேட்டது (Listened)
+                            </span>
+                          ) : status === 'listening' ? (
+                            <span className="inline-flex items-center gap-1 font-bold text-[#A7F3D0]">
+                              <Radio className="w-3 h-3 text-[#00C878]" />
+                              தொடர்கிறது (Listening){effDur > 0 ? ` · ${pct}%` : ''}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[#C8D8CE]/60">
+                              <Circle className="w-2.5 h-2.5" />
+                              கேட்காதது (Unlistened)
+                            </span>
+                          )}
+                          <span className="font-mono text-[#C8D8CE]/75">
+                            · {formatDuration(effDur)}
+                          </span>
+                        </div>
+                        {status === 'listening' && effDur > 0 && (
+                          <div className="w-full h-1 rounded-full bg-[#020A06]/70 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#00C878]"
+                              style={{ width: `${Math.max(2, pct)}%` }}
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   </button>

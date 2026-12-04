@@ -67,4 +67,13 @@ export class LibraryController {
   getContinueListening(@CurrentUser() user: AuthPrincipal) {
     return this.libraryService.getContinueListening(user.id);
   }
+
+  @ApiOperation({ summary: 'Get story-level and per-chapter listening progress' })
+  @Get('stories/:seriesId/progress')
+  getStoryProgress(
+    @CurrentUser() user: AuthPrincipal,
+    @Param('seriesId', new ParseUUIDPipe({ version: '4' })) seriesId: string,
+  ) {
+    return this.libraryService.getStoryProgress(user.id, seriesId);
+  }
 }
