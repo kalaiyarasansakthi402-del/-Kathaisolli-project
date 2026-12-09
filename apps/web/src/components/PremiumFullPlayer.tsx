@@ -241,7 +241,7 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
       matchedBook?.authorName ||
       currentTrack?.narratorName ||
       'Kathaisolli Studio';
-    return raw.startsWith('By ') ? raw : `By ${raw}`;
+    return raw.replace(/^By\s+/i, '').trim() || 'Kathaisolli Studio';
   }, [matchedBook, currentTrack]);
 
   const coverImage =

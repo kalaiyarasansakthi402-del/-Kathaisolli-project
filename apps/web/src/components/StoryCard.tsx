@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Play, Headphones, BookOpen, Bookmark } from 'lucide-react';
-import { usePlayer } from '../context/PlayerContext';
+import { formatVksbin } from '@kathaisolli/shared-utils';
 import { useAuth } from '../context/AuthContext';
 import { isBookSaved, toggleSaveBook } from '../services/userLibrary';
 
@@ -53,6 +53,7 @@ export interface StoryCardProps {
   firstEpisodeId?: string;
   rating?: number;
   audioUrl?: string | null;
+  vksbin?: string;
 }
 
 export const StoryCard: React.FC<StoryCardProps> = ({
@@ -66,13 +67,16 @@ export const StoryCard: React.FC<StoryCardProps> = ({
   language,
   totalEpisodes = 1,
   totalDurationSeconds = 0,
-  firstEpisodeId,
-  rating = 4.9,
-  audioUrl,
+  firstEpisodeId: _firstEpisodeId,
+  rating: _rating = 4.9,
+  audioUrl: _audioUrl,
+  vksbin,
 }) => {
-  const { playEpisode } = usePlayer();
+  const navigate = useNavigate();
   const { user, api } = useAuth();
   const [saved, setSaved] = useState(() => isBookSaved(id || slug, user?.id));
+  const bookTarget = `/stories/${slug || id}`;
+  const displayVksbin = vksbin || formatVksbin(id || slug);
 
   const fallbackSrc = getCategoryFallbackImage(categoryName);
   const initialCover = sanitizeCoverUrl(coverImage || coverImageUrl, fallbackSrc);
@@ -121,25 +125,8 @@ export const StoryCard: React.FC<StoryCardProps> = ({
     setSaved(result.isSaved);
   };
 
-  const handlePlayClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const episodeIdentifier = firstEpisodeId || id || slug;
-    playEpisode(
-      {
-        id: episodeIdentifier,
-        episodeId: episodeIdentifier,
-        title,
-        seriesId: id || slug,
-        seriesTitle: categoryName || 'Kathaisolli Story',
-        narratorName: authorName || 'By Anzles Studio',
-        durationSec: totalDurationSeconds || 300,
-        coverImage: imageSrc,
-        coverImageUrl: imageSrc,
-        audioUrl: audioUrl || undefined,
-      },
-      id || slug,
-    );
+  const handleOpenBook = () => {
+    navigate(bookTarget);
   };
 
   const formattedDuration =
@@ -148,7 +135,18 @@ export const StoryCard: React.FC<StoryCardProps> = ({
       : `${totalEpisodes} eps`;
 
   return (
-    <div className="group relative flex flex-col justify-between h-full w-full rounded-2xl bg-white dark:bg-[#083325] border-2 border-[#E3DCBA] dark:border-[#124835] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden">
+    <div
+      role="link"
+      tabIndex={0}
+      onClick={handleOpenBook}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleOpenBook();
+        }
+      }}
+      className="group relative flex flex-col justify-between h-full w-full rounded-2xl bg-white dark:bg-[#083325] border-2 border-[#E3DCBA] dark:border-[#124835] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer"
+    >
       {/* Cover Image Banner with Graceful Category Fallback */}
       <div className="relative h-44 sm:h-48 w-full bg-gradient-to-br from-[#064E3B] to-[#022419] overflow-hidden flex-shrink-0 flex items-center justify-center">
         {!hasImageError ? (
@@ -210,6 +208,9 @@ export const StoryCard: React.FC<StoryCardProps> = ({
               {authorName || 'கதைசொல்லி ஆசிரியர்'}
             </span>
           </p>
+          <p className="text-[11px] font-mono font-semibold text-[#064E3B] dark:text-[#A7F3D0] tracking-wide truncate">
+            VKSBIN : {displayVksbin}
+          </p>
         </div>
 
         {/* Meta: Duration */}
@@ -221,13 +222,14 @@ export const StoryCard: React.FC<StoryCardProps> = ({
         </div>
 
         {/* Bottom Action: Prominent Listen Button pinned to bottom */}
-        <button
-          onClick={handlePlayClick}
+        <Link
+          to={bookTarget}
+          onClick={(e) => e.stopPropagation()}
           className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[#064E3B] hover:bg-[#166534] text-white font-bold text-xs sm:text-sm shadow-md shadow-emerald-950/15 hover:scale-[1.01] active:scale-95 transition-all mt-auto"
         >
           <Play className="h-4 w-4 fill-current ml-0.5 text-[#A7F3D0]" />
           <span>▶ Listen (கேள்)</span>
-        </button>
+        </Link>
       </div>
     </div>
   );

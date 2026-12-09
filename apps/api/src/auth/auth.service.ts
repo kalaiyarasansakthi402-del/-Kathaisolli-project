@@ -17,16 +17,8 @@ import { RegisterDto } from './dto/register.dto';
 import { ChangePasswordDto, UpdateProfileDto } from './dto/update-profile.dto';
 import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { NeonSyncDto } from './dto/neon-sync.dto';
-
-export function formatUserId(id: string): string {
-  if (!id) return 'KTH-10001';
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash * 31 + id.charCodeAt(i)) | 0;
-  }
-  const num = Math.abs(hash % 90000) + 10000;
-  return "KTH-" + String(num);
-}
+import { formatUserId } from '../common/id-format';
+export { formatUserId };
 
 function isDatabaseConnectionError(error: any): boolean {
   if (!error) return false;
@@ -664,7 +656,7 @@ export class AuthService {
     return {
       accessToken,
       tokenType: 'Bearer',
-      expiresIn: 900,
+      expiresIn: 604800,
       user: {
         ...user,
         publicId: formatUserId(user.id),

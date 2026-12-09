@@ -22,6 +22,7 @@ import {
   EyeOff,
   Phone,
 } from 'lucide-react';
+import { formatUserId } from '@kathaisolli/shared-utils';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import type { AdminManagedUser } from '@kathaisolli/shared-types';
 
@@ -416,19 +417,24 @@ export const AdminUsersPage: React.FC = () => {
                     day: 'numeric',
                   });
 
+                  const displayUserId =
+                    (u as any).publicId && /^KTH-[0-9A-Z]{10}$/.test((u as any).publicId)
+                      ? (u as any).publicId
+                      : formatUserId(u.id);
+
                   return (
                     <tr key={u.id} className="hover:bg-stone-50/70 transition-colors">
                       {/* User ID */}
-                      <td className="py-3.5 px-4 sm:px-6 font-mono text-xs text-stone-600">
+                      <td className="py-3.5 px-4 sm:px-6 font-mono text-xs text-[#064E3B] font-semibold">
                         <div className="flex items-center gap-1.5">
-                          <span>{u.id.slice(0, 8)}...</span>
+                          <span>{displayUserId}</span>
                           <button
                             type="button"
-                            onClick={() => copyToClipboard(u.id)}
-                            title="Copy full User ID"
+                            onClick={() => copyToClipboard(displayUserId)}
+                            title="Copy User ID"
                             className="p-1 hover:text-[#064E3B] text-stone-400 transition-colors"
                           >
-                            {copiedId === u.id ? (
+                            {copiedId === displayUserId ? (
                               <Check className="w-3.5 h-3.5 text-emerald-600" />
                             ) : (
                               <Copy className="w-3.5 h-3.5" />

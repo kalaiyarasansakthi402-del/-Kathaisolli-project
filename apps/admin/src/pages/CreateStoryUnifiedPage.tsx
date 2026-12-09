@@ -25,6 +25,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { formatVksbin } from '@kathaisolli/shared-utils';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import {
   uploadBookCoverImage,
@@ -165,8 +166,34 @@ export const CreateStoryUnifiedPage: React.FC = () => {
 
   useEffect(() => {
     if (existingStory) {
-      setTitle(existingStory.title || '');
-      setTamilTitle(existingStory.tamilTitle || '');
+      const rawTitle = (existingStory.title || '').trim();
+      const explicitTamil = (existingStory.tamilTitle || '').trim();
+      let parsedTamil = explicitTamil;
+      let parsedEnglish = '';
+
+      if (explicitTamil) {
+        if (rawTitle.startsWith(explicitTamil)) {
+          const rest = rawTitle.slice(explicitTamil.length).trim();
+          parsedEnglish = rest.replace(/^\(+|\)+$/g, '').trim();
+        } else if (rawTitle !== explicitTamil) {
+          parsedEnglish = rawTitle;
+        }
+      } else {
+        const match = rawTitle.match(/^(.+?)\s*\((.+)\)$/);
+        if (match) {
+          parsedTamil = match[1].trim();
+          parsedEnglish = match[2].replace(/^\(+|\)+$/g, '').trim();
+        } else if (/[^\x00-\x7F]/.test(rawTitle)) {
+          parsedTamil = rawTitle;
+          parsedEnglish = '';
+        } else {
+          parsedTamil = '';
+          parsedEnglish = rawTitle;
+        }
+      }
+
+      setTamilTitle(parsedTamil);
+      setTitle(parsedEnglish);
       setDescription(existingStory.fullDescription || existingStory.shortDescription || '');
       setAuthorName(existingStory.authorName || 'குகநாதன்');
       setNarratorName(existingStory.narratorName || 'By Anzles Studio');
@@ -485,10 +512,14 @@ export const CreateStoryUnifiedPage: React.FC = () => {
           finalCoverUrl = coverUploadRes.url;
         }
 
+        const cleanTamil = tamilTitle.trim();
+        const cleanEnglish = title.trim().replace(/^\(+|\)+$/g, '').trim();
         const displayTitle =
-          tamilTitle.trim() && title.trim()
-            ? `${tamilTitle.trim()} (${title.trim()})`
-            : tamilTitle.trim() || title.trim();
+          cleanTamil && cleanEnglish && cleanEnglish.toLowerCase() !== cleanTamil.toLowerCase()
+            ? cleanEnglish.startsWith(`${cleanTamil} (`)
+              ? cleanEnglish
+              : `${cleanTamil} (${cleanEnglish})`
+            : cleanTamil || cleanEnglish;
 
         const storyPayload = {
           title: displayTitle,
@@ -520,10 +551,14 @@ export const CreateStoryUnifiedPage: React.FC = () => {
           finalCoverUrl = coverUploadRes.url;
         }
 
+        const cleanTamil = tamilTitle.trim();
+        const cleanEnglish = title.trim().replace(/^\(+|\)+$/g, '').trim();
         const displayTitle =
-          tamilTitle.trim() && title.trim()
-            ? `${tamilTitle.trim()} (${title.trim()})`
-            : tamilTitle.trim() || title.trim();
+          cleanTamil && cleanEnglish && cleanEnglish.toLowerCase() !== cleanTamil.toLowerCase()
+            ? cleanEnglish.startsWith(`${cleanTamil} (`)
+              ? cleanEnglish
+              : `${cleanTamil} (${cleanEnglish})`
+            : cleanTamil || cleanEnglish;
 
         await api.admin.updateStory(storyId, {
           title: displayTitle,
@@ -925,11 +960,19 @@ export const CreateStoryUnifiedPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* STORY DETAILS CARD */}
         <div className="lg:col-span-7 xl:col-span-8 bg-white rounded-3xl p-6 sm:p-7 border border-gray-200/90 shadow-sm space-y-5">
-          <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
-            <BookOpen className="w-5 h-5 text-emerald-800" />
-            <h3 className="text-base sm:text-lg font-bold text-gray-900 font-tamil">
-              1. கதை விவரங்கள் (Story Details)
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-emerald-800" />
+              <h3 className="text-base sm:text-lg font-bold text-gray-900 font-tamil">
+                1. கதை விவரங்கள் (Story Details)
+              </h3>
+            </div>
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-xs font-bold text-emerald-900">
+              VKSBIN :{' '}
+              {persistedStoryId || existingStory?.id
+                ? (existingStory as any)?.vksbin || formatVksbin(persistedStoryId || existingStory?.id)
+                : 'Auto-generated on save'}
+            </span>
           </div>
 
           {/* Row 1: Titles */}

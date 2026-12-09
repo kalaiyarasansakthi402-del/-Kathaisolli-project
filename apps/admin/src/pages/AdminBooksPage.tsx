@@ -19,6 +19,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatVksbin } from '@kathaisolli/shared-utils';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import type { AdminStoryListItem } from '@kathaisolli/shared-types';
 
@@ -327,6 +328,9 @@ export const AdminBooksPage: React.FC = () => {
                       </h3>
                       <p className="text-xs text-gray-500 mt-0.5">
                         எழுத்தாளர்: <span className="font-semibold text-gray-700">{story.authorName}</span>
+                      </p>
+                      <p className="text-[11px] font-mono font-bold text-[#064E3B] mt-1">
+                        VKSBIN : {(story as any).vksbin || formatVksbin(story.id || story.slug)}
                       </p>
                     </div>
 

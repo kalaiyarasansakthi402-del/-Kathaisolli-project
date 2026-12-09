@@ -34,6 +34,15 @@ const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefin
 
 const TOKEN_KEY = 'kathaisolli_admin_jwt';
 const USER_KEY = 'kathaisolli_admin_user';
+const LAST_ACTIVITY_KEY = 'kathaisolli_admin_last_activity';
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isInactivityExpired(): boolean {
+  const raw = localStorage.getItem(LAST_ACTIVITY_KEY);
+  if (!raw) return false;
+  const ts = Number(raw);
+  return Number.isFinite(ts) && Date.now() - ts > SEVEN_DAYS_MS;
+}
 
 function isJwtExpired(token: string | null): boolean {
   if (!token) return true;
@@ -51,9 +60,10 @@ function isJwtExpired(token: string | null): boolean {
 export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => {
     const stored = localStorage.getItem(TOKEN_KEY);
-    if (!stored || isJwtExpired(stored)) {
+    if (!stored || isJwtExpired(stored) || isInactivityExpired()) {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(LAST_ACTIVITY_KEY);
       return null;
     }
     return stored;
@@ -61,7 +71,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const [user, setUser] = useState<User | null>(() => {
     const storedToken = localStorage.getItem(TOKEN_KEY);
-    if (!storedToken || isJwtExpired(storedToken)) return null;
+    if (!storedToken || isJwtExpired(storedToken) || isInactivityExpired()) return null;
     const cached = localStorage.getItem(USER_KEY);
     if (cached) {
       try {
@@ -88,6 +98,10 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setUser(null);
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(LAST_ACTIVITY_KEY);
+    if (typeof window !== 'undefined' && !window.location.pathname.endsWith('/login')) {
+      window.location.replace('/login');
+    }
   }, []);
 
   const handleUnauthorized = useCallback(() => {
@@ -202,6 +216,43 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   }, [token, handleUnauthorized]);
 
+  // Track admin activity to enforce 7-day inactivity auto-logout
+  useEffect(() => {
+    if (!token) return;
+    let lastRecorded = Date.now();
+    if (!localStorage.getItem(LAST_ACTIVITY_KEY)) {
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(lastRecorded));
+    }
+
+    const recordActivity = () => {
+      const now = Date.now();
+      if (isInactivityExpired()) {
+        handleUnauthorized();
+        return;
+      }
+      if (now - lastRecorded >= 60 * 1000) {
+        lastRecorded = now;
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        recordActivity();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(recordActivity, 5 * 60 * 1000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, recordActivity));
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [token, handleUnauthorized]);
+
   const login = async (identifier: string, pass: string): Promise<User> => {
     setIsLoading(true);
     setSessionExpired(false);
@@ -227,6 +278,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setUser(authenticatedUser);
       localStorage.setItem(TOKEN_KEY, res.accessToken);
       localStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser));
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
       return authenticatedUser;
     } finally {
       setIsLoading(false);

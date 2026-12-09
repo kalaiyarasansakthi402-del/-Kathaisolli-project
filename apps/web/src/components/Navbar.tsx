@@ -79,14 +79,10 @@ export const Navbar: React.FC = () => {
         player.stop();
       }
       await logout();
-      navigate('/login', {
-        replace: true,
-        state: {
-          successMessage: 'வெற்றிகரமாக வெளியேறிவிட்டீர்கள் (Signed out successfully).',
-        },
-      });
+      window.location.replace('/login');
     } catch (err) {
       console.error('Logout error:', err);
+      window.location.replace('/login');
     } finally {
       setIsLoggingOut(false);
     }
@@ -410,6 +406,20 @@ export const Navbar: React.FC = () => {
             ) : (
               <>
                 <Link
+                  to="/"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-4 py-2.5 rounded-xl font-semibold text-[#173D2E] dark:text-[#F8F5E9] hover:bg-[#E8F0E2] dark:hover:bg-[#083325]"
+                >
+                  Home (முகப்பு)
+                </Link>
+                <Link
+                  to="/categories"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="px-4 py-2.5 rounded-xl font-semibold text-[#173D2E] dark:text-[#F8F5E9] hover:bg-[#E8F0E2] dark:hover:bg-[#083325]"
+                >
+                  Categories (வகைகள்)
+                </Link>
+                <Link
                   to="/about"
                   onClick={() => setMobileMenuOpen(false)}
                   className="px-4 py-2.5 rounded-xl font-semibold text-[#173D2E] dark:text-[#F8F5E9] hover:bg-[#E8F0E2] dark:hover:bg-[#083325]"
@@ -454,7 +464,7 @@ export const Navbar: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="pt-2 border-t border-[#E3DCBA] dark:border-[#124835] space-y-2">
+            <div className="pt-2 border-t border-[#E3DCBA] dark:border-[#124835] grid grid-cols-2 gap-2.5">
               <Link
                 to="/signup"
                 onClick={() => setMobileMenuOpen(false)}

@@ -23,6 +23,7 @@ import { CreateStoryDto } from './dto/create-story.dto';
 import { UpdateStoryDto } from './dto/update-story.dto';
 import { CreateChapterDto } from './dto/create-chapter.dto';
 import { UpdateChapterDto } from './dto/update-chapter.dto';
+import { formatUserId, formatVksbin } from '../common/id-format';
 import { SaveChapterAudioDto } from './dto/save-chapter-audio.dto';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -357,6 +358,7 @@ export class AdminService {
 
       return {
         id: story.id,
+        vksbin: formatVksbin(story.id),
         slug: story.slug,
         title: story.title,
         shortDescription: story.shortDescription,
@@ -434,6 +436,7 @@ export class AdminService {
 
     return {
       id: story.id,
+      vksbin: formatVksbin(story.id),
       slug: story.slug,
       title: story.title,
       shortDescription: story.shortDescription,
@@ -1504,6 +1507,7 @@ export class AdminService {
   }) {
     return {
       id: user.id,
+      publicId: formatUserId(user.id),
       username: user.username || user.email.split('@')[0],
       email: user.email,
       displayName: user.displayName,

@@ -14,6 +14,7 @@ import { CatalogQueryDto } from './dto/catalog-query.dto';
 import { CreateEpisodeDto } from './dto/create-episode.dto';
 import { CreateSeasonDto } from './dto/create-season.dto';
 import { CreateSeriesDto } from './dto/create-series.dto';
+import { formatVksbin } from '../common/id-format';
 
 const seriesSelection = {
   id: true,
@@ -95,6 +96,7 @@ export class CatalogService {
     const firstEp = s.seasons?.[0]?.episodes?.[0];
     return {
       ...s,
+      vksbin: formatVksbin(s.id),
       firstEpisodeId: firstEp?.id || null,
       audioUrl: firstEp?.mediaAsset?.objectKey
         ? formatMediaUrl(firstEp.mediaAsset.objectKey)
@@ -180,6 +182,7 @@ export class CatalogService {
     const firstEp = series.seasons?.[0]?.episodes?.[0];
     const formattedSeries = {
       ...series,
+      vksbin: formatVksbin(series.id),
       firstEpisodeId: firstEp?.id || null,
       audioUrl: firstEp?.mediaAsset?.objectKey
         ? formatMediaUrl(firstEp.mediaAsset.objectKey)

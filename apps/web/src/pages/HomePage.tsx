@@ -10,12 +10,10 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
-import { usePlayer } from '../context/PlayerContext';
 import { AdSenseContainer } from '../components/ads/AdSenseContainer';
 import {
   getProgress,
   getSavedBooks,
-  updateListeningProgress,
   type SavedBookItem,
 } from '../services/userLibrary';
 
@@ -47,7 +45,6 @@ function formatRemainingTime(remainingSec: number): string {
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, api } = useAuth();
-  const { playEpisode } = usePlayer();
   const [savedBooks, setSavedBooks] = useState<SavedBookItem[]>(() =>
     user ? getSavedBooks(user.id) : [],
   );
@@ -154,28 +151,8 @@ export const HomePage: React.FC = () => {
       .slice(0, 5);
   }, [user, apiContinueList, savedBooks]);
 
-  const handleResumeBook = (book: UncompletedBookCard) => {
-    updateListeningProgress(
-      book.id,
-      book.episodeId,
-      book.positionSec,
-      book.durationSec,
-      book.episodeTitle,
-      user?.id,
-    );
-    playEpisode(
-      {
-        episodeId: book.episodeId,
-        title: book.episodeTitle,
-        seriesId: book.id,
-        seriesTitle: book.title,
-        coverImageUrl: book.coverImage,
-        narratorName: book.subtitle,
-        durationSec: book.durationSec || 600,
-      },
-      book.id,
-    );
-    navigate('/player');
+  const handleOpenBook = (book: UncompletedBookCard) => {
+    navigate(`/stories/${book.slug || book.id}`);
   };
 
   return (
@@ -363,8 +340,8 @@ export const HomePage: React.FC = () => {
                       <button
                         key={book.id}
                         type="button"
-                        onClick={() => handleResumeBook(book)}
-                        className="group text-left rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col"
+                        onClick={() => handleOpenBook(book)}
+                        className="group text-left rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] overflow-hidden shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all flex flex-col cursor-pointer"
                       >
                         <div className="relative aspect-[16/10] w-full bg-[#064E3B] overflow-hidden">
                           <img

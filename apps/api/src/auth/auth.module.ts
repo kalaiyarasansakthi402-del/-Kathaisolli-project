@@ -33,7 +33,7 @@ import { RolesGuard } from './roles.guard';
           );
           return {
             secret: randomBytes(32).toString('hex'),
-            signOptions: { expiresIn: 900 },
+            signOptions: { expiresIn: 604800 },
           };
         }
 
@@ -43,7 +43,7 @@ import { RolesGuard } from './roles.guard';
 
         return {
           secret: configuredSecret,
-          signOptions: { expiresIn: 900 },
+          signOptions: { expiresIn: 604800 },
         };
       },
     }),

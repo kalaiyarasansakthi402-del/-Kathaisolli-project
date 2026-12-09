@@ -44,6 +44,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const TOKEN_KEY = 'kathaisolli_token';
 const USER_KEY = 'kathaisolli_user';
+const LAST_ACTIVITY_KEY = 'kathaisolli_last_activity';
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => {
@@ -104,10 +106,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
+      // Auto-logout if the application has not been used for 7 days
+      const lastActivityRaw = localStorage.getItem(LAST_ACTIVITY_KEY);
+      if (lastActivityRaw) {
+        const lastActivity = Number(lastActivityRaw);
+        if (Number.isFinite(lastActivity) && Date.now() - lastActivity > SEVEN_DAYS_MS) {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+          localStorage.removeItem(LAST_ACTIVITY_KEY);
+          sessionStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(USER_KEY);
+          if (isMounted) {
+            setToken(null);
+            setUser(null);
+            setIsLoading(false);
+          }
+          window.location.replace('/login');
+          return;
+        }
+      }
+
       try {
         const profile = await api.auth.getProfile();
         if (isMounted) {
           setUser(profile);
+          localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
           if (localStorage.getItem(TOKEN_KEY)) {
             localStorage.setItem(USER_KEY, JSON.stringify(profile));
           } else {
@@ -136,6 +159,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [token, api]);
 
+  // Track user activity to enforce 7-day inactivity auto-logout
+  useEffect(() => {
+    if (!token) return;
+
+    let lastRecorded = Date.now();
+    const recordActivity = () => {
+      const now = Date.now();
+      const prevRaw = localStorage.getItem(LAST_ACTIVITY_KEY);
+      const prev = prevRaw ? Number(prevRaw) : now;
+      if (Number.isFinite(prev) && now - prev > SEVEN_DAYS_MS) {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+        localStorage.removeItem(LAST_ACTIVITY_KEY);
+        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(USER_KEY);
+        setToken(null);
+        setUser(null);
+        window.location.replace('/login');
+        return;
+      }
+      if (now - lastRecorded >= 60 * 1000) {
+        lastRecorded = now;
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        recordActivity();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(recordActivity, 5 * 60 * 1000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, recordActivity));
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [token]);
+
   // User Login Handler
   const login = useCallback(
     async (identifier: string, pass: string, rememberMe = true): Promise<AuthSessionResponse> => {
@@ -148,6 +214,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (res.accessToken && res.user) {
         setToken(res.accessToken);
         setUser(res.user);
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
 
         if (rememberMe) {
           localStorage.setItem(TOKEN_KEY, res.accessToken);
@@ -184,6 +251,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(res.user);
         localStorage.setItem(TOKEN_KEY, res.accessToken);
         localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
       }
 
       return res;
@@ -205,6 +273,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(LAST_ACTIVITY_KEY);
       sessionStorage.removeItem(TOKEN_KEY);
       sessionStorage.removeItem(USER_KEY);
     }
@@ -236,6 +305,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (session.accessToken && session.user) {
         setToken(session.accessToken);
         setUser(session.user);
+        localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
         if (params.rememberMe ?? true) {
           localStorage.setItem(TOKEN_KEY, session.accessToken);
           localStorage.setItem(USER_KEY, JSON.stringify(session.user));

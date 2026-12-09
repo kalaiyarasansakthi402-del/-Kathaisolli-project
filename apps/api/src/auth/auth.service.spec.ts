@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthService } from './auth.service';
+import { AuthService, formatUserId } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 
 function createTestPasswordHash(password: string): Promise<string> {
@@ -88,7 +88,7 @@ describe('AuthService', () => {
         message: 'Your Kathaisolli account has been created successfully!',
         accessToken: 'signed-access-token',
         tokenType: 'Bearer',
-        expiresIn: 900,
+        expiresIn: 604800,
         user: {
           id: 'user-id',
           role: UserRole.LISTENER,
@@ -139,7 +139,7 @@ describe('AuthService', () => {
       expect(result).toEqual({
         accessToken: 'signed-access-token',
         tokenType: 'Bearer',
-        expiresIn: 900,
+        expiresIn: 604800,
         user: {
           id: 'user-123',
           username: 'listener1',
@@ -147,7 +147,7 @@ describe('AuthService', () => {
           displayName: 'கதை கேட்பவர்',
           role: UserRole.LISTENER,
           isActive: true,
-          publicId: 'KTH-47872',
+          publicId: formatUserId('user-123'),
         },
       });
       expect(jwt.signAsync).toHaveBeenCalled();

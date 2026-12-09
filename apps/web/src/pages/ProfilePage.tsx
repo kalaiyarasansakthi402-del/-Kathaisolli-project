@@ -14,27 +14,25 @@ import {
   CheckCircle2,
   Headphones,
 } from 'lucide-react';
+import { formatUserId } from '@kathaisolli/shared-utils';
 import { useAuth } from '../context/AuthContext';
 import { usePlayer } from '../context/PlayerContext';
 
 export const ProfilePage: React.FC = () => {
   const { user, logout } = useAuth();
   const player = usePlayer();
-  const navigate = useNavigate();
+  useNavigate();
 
   const [copied, setCopied] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Derive unique 5-digit user ID
+  // Derive unique 10-character alphanumeric user ID (KTH-XXXXXXXXXX)
   const formattedUserId = React.useMemo(() => {
-    if (!user?.id) return 'KTH-10001';
-    if ((user as any).publicId) return (user as any).publicId;
-    let hash = 0;
-    for (let i = 0; i < user.id.length; i++) {
-      hash = (hash * 31 + user.id.charCodeAt(i)) | 0;
+    const pubId = (user as any)?.publicId;
+    if (typeof pubId === 'string' && /^KTH-[0-9A-Z]{10}$/.test(pubId)) {
+      return pubId;
     }
-    const num = Math.abs(hash % 90000) + 10000;
-    return `KTH-${num}`;
+    return formatUserId(user?.id);
   }, [user]);
 
   const handleCopyId = () => {
@@ -50,14 +48,10 @@ export const ProfilePage: React.FC = () => {
         player.stop();
       }
       await logout();
-      navigate('/login', {
-        replace: true,
-        state: {
-          successMessage: 'வெற்றிகரமாக வெளியேறிவிட்டீர்கள் (Signed out successfully).',
-        },
-      });
+      window.location.replace('/login');
     } catch (err) {
       console.error('Logout error:', err);
+      window.location.replace('/login');
     } finally {
       setIsLoggingOut(false);
     }

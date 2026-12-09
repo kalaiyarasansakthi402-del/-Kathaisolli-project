@@ -19,6 +19,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatVksbin } from '@kathaisolli/shared-utils';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import {
   uploadChapterMedia,
@@ -419,9 +420,14 @@ export const AdminBookChaptersPage: React.FC = () => {
           <h1 className="text-2xl sm:text-3xl font-black text-gray-900 font-serif">
             {story.title}
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500">
-            எழுத்தாளர்: <span className="font-semibold text-gray-700">{story.authorName}</span> • மொத்தம்{' '}
-            {chapters.length} அத்தியாயங்கள்
+          <p className="text-xs sm:text-sm text-gray-500 flex flex-wrap items-center gap-2">
+            <span>
+              எழுத்தாளர்: <span className="font-semibold text-gray-700">{story.authorName}</span> • மொத்தம்{' '}
+              {chapters.length} அத்தியாயங்கள்
+            </span>
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 font-mono text-xs font-bold text-[#064E3B]">
+              VKSBIN : {(story as any).vksbin || formatVksbin(story.id || story.slug)}
+            </span>
           </p>
         </div>
 
