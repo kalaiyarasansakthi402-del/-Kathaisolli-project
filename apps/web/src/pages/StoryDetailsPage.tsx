@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Play, Pause, Heart, Bookmark, Clock, Headphones, AlertCircle, RefreshCw, CheckCircle2, Radio, Circle } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { formatDuration, formatVksbin } from '@kathaisolli/shared-utils';
+import { formatDuration, resolveVksbin } from '@kathaisolli/shared-utils';
 import { usePlayer, type PlayingTrack } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
 import { AdSenseContainer } from '../components/ads/AdSenseContainer';
@@ -418,7 +418,7 @@ export const StoryDetailsPage: React.FC = () => {
                 </div>
               )}
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 font-mono text-xs font-bold text-[#064E3B] dark:text-[#A7F3D0]">
-                VKSBIN : {(story as any).vksbin || formatVksbin(story.id || story.slug)}
+                VKSBIN : {resolveVksbin((story as any).vksbin, story.id || story.slug)}
               </span>
             </div>
 

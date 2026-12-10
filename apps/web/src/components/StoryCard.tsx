@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Play, Headphones, BookOpen, Bookmark } from 'lucide-react';
-import { formatVksbin } from '@kathaisolli/shared-utils';
+import { resolveVksbin } from '@kathaisolli/shared-utils';
 import { useAuth } from '../context/AuthContext';
 import { isBookSaved, toggleSaveBook } from '../services/userLibrary';
 
@@ -76,7 +76,7 @@ export const StoryCard: React.FC<StoryCardProps> = ({
   const { user, api } = useAuth();
   const [saved, setSaved] = useState(() => isBookSaved(id || slug, user?.id));
   const bookTarget = `/stories/${slug || id}`;
-  const displayVksbin = vksbin || formatVksbin(id || slug);
+  const displayVksbin = resolveVksbin(vksbin, id || slug);
 
   const fallbackSrc = getCategoryFallbackImage(categoryName);
   const initialCover = sanitizeCoverUrl(coverImage || coverImageUrl, fallbackSrc);

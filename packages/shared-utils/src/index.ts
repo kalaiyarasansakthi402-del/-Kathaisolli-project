@@ -122,4 +122,22 @@ export function formatVksbin(id: string | null | undefined): string {
   return code;
 }
 
+const VKSBIN_REGEX = /^[0-9A-Z]{5}$/;
+
+/**
+ * Returns `vksbin` if it is a valid 5-character uppercase alphanumeric VKSBIN;
+ * otherwise deterministically derives one from `fallbackId`.
+ */
+export function resolveVksbin(
+  vksbin: string | null | undefined,
+  fallbackId: string | null | undefined,
+): string {
+  if (typeof vksbin === 'string') {
+    const trimmed = vksbin.trim().toUpperCase();
+    if (VKSBIN_REGEX.test(trimmed)) return trimmed;
+  }
+  return formatVksbin(fallbackId);
+}
+
+
 
