@@ -108,6 +108,13 @@ export const Navbar: React.FC = () => {
             src="/mascot.png"
             alt="Kathaisolli Mascot"
             className="w-9 h-9 min-[375px]:w-10 min-[375px]:h-10 sm:w-12 sm:h-12 object-contain group-hover:scale-105 transition-transform flex-shrink-0 drop-shadow-sm"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.dataset.fallbackApplied) {
+                img.dataset.fallbackApplied = '1';
+                img.src = '/3.png';
+              }
+            }}
           />
           <div className="min-w-0">
             <div className="flex items-baseline gap-1 sm:gap-1.5">
