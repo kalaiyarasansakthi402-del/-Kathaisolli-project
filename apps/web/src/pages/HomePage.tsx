@@ -151,8 +151,8 @@ export const HomePage: React.FC = () => {
       .slice(0, 5);
   }, [user, apiContinueList, savedBooks]);
 
-  const handleOpenBook = (book: UncompletedBookCard) => {
-    navigate(`/stories/${book.slug || book.id}`);
+  const handleOpenBook = (_book: UncompletedBookCard) => {
+    navigate('/my-library');
   };
 
   return (
@@ -312,27 +312,27 @@ export const HomePage: React.FC = () => {
               </div>
             </section>
 
-            {/* Continue Listening — Last 5 Uncompleted Audiobooks (Hidden if 0 incomplete) */}
-            {uncompletedBooks.length > 0 && (
-              <section className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-black font-serif text-[#064E3B] dark:text-[#FAF7EE]">
-                      Continue Listening
-                    </h2>
-                    <p className="text-xs sm:text-sm font-tamil font-semibold text-[#166534] dark:text-[#A7F3D0]">
-                      தொடர்ந்து கேளுங்கள்
-                    </p>
-                  </div>
-                  <Link
-                    to="/my-library"
-                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#064E3B] dark:text-[#A7F3D0] hover:underline shrink-0"
-                  >
-                    <span>My Library</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
+            {/* Continue Listening — Last 5 Unfinished Books */}
+            <section className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <Link to="/my-library" className="group">
+                  <h2 className="text-xl sm:text-2xl font-black font-serif text-[#064E3B] dark:text-[#FAF7EE] group-hover:underline">
+                    Continue Listening
+                  </h2>
+                  <p className="text-xs sm:text-sm font-tamil font-semibold text-[#166534] dark:text-[#A7F3D0]">
+                    தொடர்ந்து கேளுங்கள் • Unfinished Books
+                  </p>
+                </Link>
+                <Link
+                  to="/my-library"
+                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#064E3B] dark:text-[#A7F3D0] hover:underline shrink-0"
+                >
+                  <span>Bookshelf (My Library)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
 
+              {uncompletedBooks.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                   {uncompletedBooks.map((book) => {
                     const remainingSec = Math.max(0, book.durationSec - book.positionSec);
@@ -393,8 +393,26 @@ export const HomePage: React.FC = () => {
                     );
                   })}
                 </div>
-              </section>
-            )}
+              ) : (
+                <Link
+                  to="/my-library"
+                  className="flex items-center justify-between gap-4 rounded-2xl bg-white dark:bg-[#073224] border border-[#E3DCBA] dark:border-[#0F4738] p-5 shadow-sm hover:shadow-md transition-all"
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm sm:text-base font-bold text-[#064E3B] dark:text-[#FAF7EE]">
+                      No unfinished audiobooks right now
+                    </p>
+                    <p className="text-xs text-stone-500 dark:text-stone-300 font-tamil">
+                      உங்கள் புத்தக அலமாரியைப் பார்க்க இங்கே தட்டவும் (Tap to open your Bookshelf)
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#064E3B] text-white text-xs font-bold shrink-0">
+                    <span>Bookshelf</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </Link>
+              )}
+            </section>
 
             <AdSenseContainer placement="home" />
           </div>

@@ -89,10 +89,27 @@ export function formatUserId(id: string | null | undefined): string {
   for (let i = 0; i < 10; i++) {
     h1 = Math.imul(h1 ^ (h2 >>> (i % 16)) ^ (i + 1), 0x27d4eb2d) >>> 0;
     h2 = Math.imul(h2 ^ (h1 >>> ((i + 3) % 16)), 0x165667b1) >>> 0;
-    const idx = (h1 ^ h2) % ALPHANUMERIC_CHARS.length;
+    const idx = ((h1 ^ h2) >>> 0) % ALPHANUMERIC_CHARS.length;
     code += ALPHANUMERIC_CHARS[idx];
   }
   return `KTH-${code}`;
+}
+
+const USER_ID_REGEX = /^KTH-[0-9A-Z]{10}$/;
+
+/**
+ * Returns `publicId` if it is a valid `KTH-XXXXXXXXXX` ID;
+ * otherwise deterministically derives one from `fallbackId`.
+ */
+export function resolveUserId(
+  publicId: string | null | undefined,
+  fallbackId: string | null | undefined,
+): string {
+  if (typeof publicId === 'string') {
+    const trimmed = publicId.trim().toUpperCase();
+    if (USER_ID_REGEX.test(trimmed)) return trimmed;
+  }
+  return formatUserId(fallbackId);
 }
 
 /**
@@ -116,7 +133,7 @@ export function formatVksbin(id: string | null | undefined): string {
   for (let i = 0; i < 5; i++) {
     h1 = Math.imul(h1 ^ (h2 >>> (i % 13)) ^ (i + 3), 0x27d4eb2d) >>> 0;
     h2 = Math.imul(h2 ^ (h1 >>> ((i + 5) % 13)), 0x165667b1) >>> 0;
-    const idx = (h1 ^ h2) % ALPHANUMERIC_CHARS.length;
+    const idx = ((h1 ^ h2) >>> 0) % ALPHANUMERIC_CHARS.length;
     code += ALPHANUMERIC_CHARS[idx];
   }
   return code;

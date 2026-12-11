@@ -688,7 +688,7 @@ export const PremiumFullPlayer: React.FC<PremiumFullPlayerProps> = ({ onMinimize
               aria-label={isPlaying ? 'Pause' : 'Play'}
               title={isPlaying ? 'நிறுத்து (Pause)' : 'இயக்கு (Play)'}
             >
-              {isBuffering ? (
+              {isBuffering && !isPlaying ? (
                 <div className="w-6 h-6 border-2 border-[#00C878] border-t-transparent rounded-full animate-spin" />
               ) : isPlaying ? (
                 <Pause className="w-7 h-7 sm:w-8 sm:h-8 fill-current" />

@@ -281,6 +281,14 @@ export const AdminBooksPage: React.FC = () => {
                         src={story.coverImage || story.coverImageUrl}
                         alt={story.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (!img.dataset.fallbackApplied) {
+                            img.dataset.fallbackApplied = '1';
+                            img.src = '/mascot.png';
+                            img.className = 'w-24 h-24 object-contain opacity-80';
+                          }
+                        }}
                       />
                     ) : (
                       <div className="text-center p-4 text-emerald-200/60">

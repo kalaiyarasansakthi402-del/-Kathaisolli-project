@@ -429,6 +429,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (isFinite(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration);
       }
+      if (!audio.paused && audio.readyState >= 2) {
+        setIsBuffering(false);
+        setIsPlaying(true);
+      }
 
       const now = Date.now();
       const track = currentTrackRef.current;
@@ -491,6 +495,14 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
 
     const onCanPlayThrough = () => {
+      setIsBuffering(false);
+    };
+
+    const onLoadedData = () => {
+      setIsBuffering(false);
+    };
+
+    const onSeeked = () => {
       setIsBuffering(false);
     };
 
@@ -708,6 +720,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('durationchange', onDurationChange);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('loadeddata', onLoadedData);
+    audio.addEventListener('seeked', onSeeked);
     audio.addEventListener('play', onPlay);
     audio.addEventListener('playing', onPlaying);
     audio.addEventListener('waiting', onWaiting);
@@ -728,6 +742,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('durationchange', onDurationChange);
       audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('loadeddata', onLoadedData);
+      audio.removeEventListener('seeked', onSeeked);
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('playing', onPlaying);
       audio.removeEventListener('waiting', onWaiting);
@@ -925,10 +941,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           await audio.play().catch((playErr) => {
             setIsBuffering(false);
             setIsPlaying(false);
-            if (playErr.name !== 'AbortError') {
-              console.warn('[Player] Audio play interrupted:', playErr.message);
+            if (playErr?.name !== 'AbortError' && playErr?.name !== 'NotSupportedError') {
+              console.warn('[Player] Audio play interrupted:', playErr?.message);
               setPlaybackError(
-                playErr.name === 'NotAllowedError'
+                playErr?.name === 'NotAllowedError'
                   ? 'உலாவி ஆடியோ இயக்கத்தைத் தடுத்துள்ளது. Play பொத்தானை அழுத்தவும்.'
                   : 'ஆடியோ இயக்க முடியவில்லை (Audio playback interrupted).',
               );
@@ -1075,7 +1091,8 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const togglePlay = () => {
     const audio = audioRef.current;
     if (!audio) return;
-    if (!audio.paused || isPlaying) {
+    setPlaybackError(null);
+    if (!audio.paused) {
       audio.pause();
       setIsPlaying(false);
       setIsBuffering(false);

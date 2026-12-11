@@ -247,6 +247,47 @@ export const detectAudioDuration = (
   });
 };
 
+const compressImageToDataUrl = (file: File, maxSize = 600, quality = 0.82): Promise<string> => {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressed = canvas.toDataURL('image/jpeg', quality);
+            resolve(compressed || rawDataUrl);
+            return;
+          }
+        } catch {
+          // Fall back to raw data URL
+        }
+        resolve(rawDataUrl);
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+};
+
 /**
  * Upload Book Cover Image to Firebase Storage
  * Path: kathaisolli/books/{bookId}/cover/{filename}
@@ -275,7 +316,7 @@ export const uploadBookCoverImage = async (
         contentType: file.type || 'image/jpeg',
       });
 
-      return await new Promise((resolve) => {
+      const uploadedUrl = await new Promise<string | null>((resolve) => {
         uploadTask.on(
           'state_changed',
           (snapshot: UploadTaskSnapshot) => {
@@ -284,22 +325,22 @@ export const uploadBookCoverImage = async (
           },
           (error: StorageError) => {
             console.warn('[Admin Firebase] Cover upload notice:', error);
-            resolve({
-              url: getPublicStorageUrl(storagePath),
-              storagePath,
-              fileSizeBytes: file.size,
-            });
+            resolve(null);
           },
           async () => {
             try {
               const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-              resolve({ url: downloadUrl, storagePath, fileSizeBytes: file.size });
+              resolve(downloadUrl);
             } catch {
-              resolve({ url: getPublicStorageUrl(storagePath), storagePath, fileSizeBytes: file.size });
+              resolve(null);
             }
           },
         );
       });
+
+      if (uploadedUrl) {
+        return { url: uploadedUrl, storagePath, fileSizeBytes: file.size };
+      }
     } catch (err) {
       console.warn('[Admin Firebase] Storage upload error:', err);
     }
@@ -308,12 +349,14 @@ export const uploadBookCoverImage = async (
   if (onProgress) {
     for (let p = 20; p <= 100; p += 20) {
       onProgress(p);
-      await new Promise((r) => setTimeout(r, 60));
+      await new Promise((r) => setTimeout(r, 40));
     }
   }
 
+  // Fallback: embed compressed JPEG data URL so cover art always renders in Admin & User panels
+  const dataUrl = await compressImageToDataUrl(file);
   return {
-    url: getPublicStorageUrl(storagePath),
+    url: dataUrl || getPublicStorageUrl(storagePath),
     storagePath,
     fileSizeBytes: file.size,
   };

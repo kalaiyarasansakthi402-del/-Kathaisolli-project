@@ -164,6 +164,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!token) return;
 
     let lastRecorded = Date.now();
+    if (!localStorage.getItem(LAST_ACTIVITY_KEY)) {
+      localStorage.setItem(LAST_ACTIVITY_KEY, String(lastRecorded));
+    }
     const recordActivity = () => {
       const now = Date.now();
       const prevRaw = localStorage.getItem(LAST_ACTIVITY_KEY);
@@ -276,6 +279,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(LAST_ACTIVITY_KEY);
       sessionStorage.removeItem(TOKEN_KEY);
       sessionStorage.removeItem(USER_KEY);
+      if (typeof window !== 'undefined') {
+        window.location.replace('/');
+      }
     }
   }, [api, token]);
 

@@ -37,7 +37,7 @@ export class CreateStoryDto {
   @ApiPropertyOptional({ example: 'https://example.com/cover.jpg' })
   @IsOptional()
   @IsString()
-  @MaxLength(2048)
+  @MaxLength(500000)
   coverImage?: string;
 
   @ApiPropertyOptional({ example: 'குகநாதன்' })

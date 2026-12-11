@@ -25,7 +25,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatVksbin } from '@kathaisolli/shared-utils';
+import { resolveVksbin } from '@kathaisolli/shared-utils';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import {
   uploadBookCoverImage,
@@ -970,7 +970,7 @@ export const CreateStoryUnifiedPage: React.FC = () => {
             <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-mono text-xs font-bold text-emerald-900">
               VKSBIN :{' '}
               {persistedStoryId || existingStory?.id
-                ? (existingStory as any)?.vksbin || formatVksbin(persistedStoryId || existingStory?.id)
+                ? resolveVksbin((existingStory as any)?.vksbin, persistedStoryId || existingStory?.id)
                 : 'Auto-generated on save'}
             </span>
           </div>

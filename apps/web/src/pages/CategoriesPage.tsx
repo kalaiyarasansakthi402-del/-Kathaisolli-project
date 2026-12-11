@@ -639,6 +639,7 @@ export const CategoriesPage: React.FC = () => {
                 coverImageUrl={story.coverImageUrl}
                 firstEpisodeId={story.firstEpisodeId}
                 audioUrl={story.audioUrl}
+                vksbin={(story as any).vksbin}
               />
             ))}
           </div>
