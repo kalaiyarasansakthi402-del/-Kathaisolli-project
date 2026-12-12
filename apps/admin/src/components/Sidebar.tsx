@@ -15,6 +15,7 @@ import {
   PlusCircle,
   Inbox,
   KeyRound,
+  Mail,
 } from 'lucide-react';
 import { useAdminAuth } from '../context/AdminAuthContext';
 
@@ -112,6 +113,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
       sublabel: 'கதை சமர்ப்பிப்புகள்',
       icon: Inbox,
       allowed: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN',
+      end: true,
+    },
+    {
+      to: '/admin/contact-messages',
+      label: 'Contact Messages',
+      sublabel: 'தொடர்பு செய்திகள்',
+      icon: Mail,
+      allowed: user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' || user?.role === 'MODERATOR',
       end: true,
     },
     {

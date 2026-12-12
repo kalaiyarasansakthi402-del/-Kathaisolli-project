@@ -24,6 +24,10 @@ import { UpdateStoryDto } from './dto/update-story.dto';
 import { CreateChapterDto } from './dto/create-chapter.dto';
 import { UpdateChapterDto } from './dto/update-chapter.dto';
 import { SaveChapterAudioDto } from './dto/save-chapter-audio.dto';
+import {
+  CreateResumableStorageUploadDto,
+  UploadSmallStorageFileDto,
+} from './dto/storage-upload.dto';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -175,8 +179,8 @@ export class AdminService {
           title: s.title,
           shortDescription: s.shortDescription,
           coverImage: s.coverImage,
-          authorName: s.authorName || 'By Anzles Studio',
-          narratorName: s.narratorName || 'By Anzles Studio',
+          authorName: s.authorName || '',
+          narratorName: s.narratorName || '',
           status: s.status,
           categoryName: s.category?.name || 'General',
           languageName: s.language?.nativeName || 'தமிழ்',
@@ -363,8 +367,8 @@ export class AdminService {
         fullDescription: story.fullDescription,
         coverImage: story.coverImage,
         coverImageUrl: story.coverImage,
-        authorName: story.authorName || 'குகநாதன்',
-        narratorName: story.narratorName || 'By Anzles Studio',
+        authorName: story.authorName || '',
+        narratorName: story.narratorName || '',
         categoryId: story.categoryId,
         categoryName: story.category?.name || 'General',
         languageId: story.languageId,
@@ -440,8 +444,8 @@ export class AdminService {
       fullDescription: story.fullDescription,
       coverImage: story.coverImage,
       coverImageUrl: story.coverImage,
-      authorName: story.authorName || 'By Anzles Studio',
-      narratorName: story.narratorName || 'By Anzles Studio',
+      authorName: story.authorName || '',
+      narratorName: story.narratorName || '',
       categoryId: story.categoryId,
       categoryName: story.category?.name,
       languageId: story.languageId,
@@ -493,11 +497,13 @@ export class AdminService {
       }
     }
 
-    // 3. Generate unique slug
+    // 3. Generate unique slug (bounded well within VarChar(160))
     let baseSlug = (input.title || 'story')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 130)
+      .replace(/-+$/, '');
     if (!baseSlug) baseSlug = `story-${Date.now()}`;
 
     let slug = baseSlug;
@@ -508,36 +514,47 @@ export class AdminService {
 
     const shortDesc = input.shortDescription || input.fullDescription || input.title;
 
-    // 4. Create Series with default Season 1 in a transaction
-    const series = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.series.create({
+    // 4. Create Series with default Season 1 atomically via nested write
+    let series;
+    try {
+      series = await this.prisma.series.create({
         data: {
           title: input.title,
           slug,
           shortDescription: shortDesc.slice(0, 490),
           fullDescription: input.fullDescription || null,
           coverImage: input.coverImage || null,
-          authorName: input.authorName || 'குகநாதன்',
-          narratorName: input.narratorName || 'By Anzles Studio',
+          authorName: input.authorName || null,
+          narratorName: input.narratorName || null,
           categoryId: category.id,
           languageId: language.id,
           status: input.status || ContentStatus.DRAFT,
           publishedAt: input.status === ContentStatus.PUBLISHED ? new Date() : null,
           tags: input.tags || [],
           creatorId: actorId || null,
+          seasons: {
+            create: {
+              number: 1,
+              title: 'அத்தியாயங்கள் (Chapters)',
+            },
+          },
         },
       });
-
-      await tx.season.create({
-        data: {
-          seriesId: created.id,
-          number: 1,
-          title: 'அத்தியாயங்கள் (Chapters)',
-        },
-      });
-
-      return created;
-    });
+    } catch (err: any) {
+      console.error('[AdminService.createStory] Failed to create series:', err);
+      if (err?.code === 'P2002') {
+        throw new ConflictException('A story with this slug already exists. Please try again.');
+      }
+      if (err?.code === 'P2000') {
+        throw new BadRequestException('One of the story fields exceeds the maximum allowed length.');
+      }
+      if (err?.code === 'P2003') {
+        throw new BadRequestException('Invalid category, language, or creator reference.');
+      }
+      throw new BadRequestException(
+        err?.message ? `Failed to create story: ${err.message.split('\n')[0]}` : 'Failed to create story.',
+      );
+    }
 
     await this.logActivity(
       actorId,
@@ -722,12 +739,28 @@ export class AdminService {
       });
     }
 
-    // Determine next episode number
+    // Determine next episode number and guard against duplicate episode numbers
     const maxEp = await this.prisma.episode.aggregate({
       where: { seasonId: season.id },
       _max: { episodeNumber: true },
     });
-    const nextEpNum = input.episodeNumber || (maxEp._max.episodeNumber || 0) + 1;
+    let nextEpNum = input.episodeNumber || (maxEp._max.episodeNumber || 0) + 1;
+    const existingEpisode = await this.prisma.episode.findUnique({
+      where: {
+        seasonId_episodeNumber: {
+          seasonId: season.id,
+          episodeNumber: nextEpNum,
+        },
+      },
+    });
+    if (existingEpisode) {
+      if (input.episodeNumber) {
+        throw new ConflictException(
+          `Chapter number ${nextEpNum} already exists in this story.`,
+        );
+      }
+      nextEpNum = (maxEp._max.episodeNumber || 0) + 1;
+    }
 
     const episode = await this.prisma.episode.create({
       data: {
@@ -1245,6 +1278,61 @@ export class AdminService {
     });
 
     return { success: true };
+  }
+
+  async createResumableStorageUpload(
+    input: CreateResumableStorageUploadDto,
+    origin?: string,
+  ) {
+    if (!this.firebaseAdmin?.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Firebase Storage is not configured on the API server (missing FIREBASE_SERVICE_ACCOUNT_JSON).',
+      );
+    }
+
+    try {
+      return await this.firebaseAdmin.createResumableUploadUrl({
+        storagePath: input.storagePath,
+        contentType: input.contentType,
+        origin,
+        customMetadata: input.customMetadata,
+      });
+    } catch (err: any) {
+      console.error('[AdminService.createResumableStorageUpload] Error:', err);
+      throw new ServiceUnavailableException(
+        err?.message || 'Failed to initialize Firebase Storage upload session.',
+      );
+    }
+  }
+
+  async uploadSmallStorageFile(input: UploadSmallStorageFileDto) {
+    if (!this.firebaseAdmin?.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Firebase Storage is not configured on the API server (missing FIREBASE_SERVICE_ACCOUNT_JSON).',
+      );
+    }
+
+    const base64Clean = input.base64Data.includes(',')
+      ? input.base64Data.split(',').pop() || ''
+      : input.base64Data;
+    const buffer = Buffer.from(base64Clean, 'base64');
+    if (buffer.length === 0) {
+      throw new BadRequestException('Uploaded file payload is empty.');
+    }
+
+    try {
+      return await this.firebaseAdmin.uploadBuffer({
+        storagePath: input.storagePath,
+        buffer,
+        contentType: input.contentType,
+        customMetadata: input.customMetadata,
+      });
+    } catch (err: any) {
+      console.error('[AdminService.uploadSmallStorageFile] Error:', err);
+      throw new ServiceUnavailableException(
+        err?.message || 'Failed to upload file to Firebase Storage.',
+      );
+    }
   }
 
   // ==========================================
@@ -2351,5 +2439,77 @@ export class AdminService {
       deletedAt,
       message: 'Approved password reset request deleted safely without affecting the user account.',
     };
+  }
+
+  // ==========================================
+  // CONTACT FORM SUBMISSIONS
+  // ==========================================
+  async listContactMessages(statusFilter?: string) {
+    const logs = await this.prisma.auditLog.findMany({
+      where: {
+        action: 'CONTACT_SUBMISSION',
+        targetType: 'ContactMessage',
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+
+    const items = logs.map((log) => {
+      const d = (log.details && typeof log.details === 'object' ? log.details : {}) as Record<string, any>;
+      return {
+        id: log.id,
+        name: String(d.name || ''),
+        email: String(d.email || ''),
+        subject: String(d.subject || 'General Inquiry'),
+        message: String(d.message || ''),
+        status: String(d.status || 'UNREAD'),
+        createdAt: log.createdAt,
+      };
+    });
+
+    if (statusFilter && statusFilter !== 'ALL') {
+      return items.filter((item) => item.status.toUpperCase() === statusFilter.toUpperCase());
+    }
+    return items;
+  }
+
+  async updateContactMessageStatus(id: string, status: string) {
+    const normalized = String(status || '').toUpperCase();
+    if (!['UNREAD', 'READ', 'REPLIED'].includes(normalized)) {
+      throw new BadRequestException('Invalid status. Must be UNREAD, READ, or REPLIED.');
+    }
+
+    const log = await this.prisma.auditLog.findUnique({ where: { id } });
+    if (!log || log.action !== 'CONTACT_SUBMISSION') {
+      throw new NotFoundException(`Contact message "${id}" not found.`);
+    }
+
+    const safeDetails =
+      log.details && typeof log.details === 'object' && !Array.isArray(log.details)
+        ? (log.details as Record<string, any>)
+        : {};
+
+    await this.prisma.auditLog.update({
+      where: { id },
+      data: {
+        details: {
+          ...safeDetails,
+          status: normalized,
+          updatedAt: new Date().toISOString(),
+        },
+      },
+    });
+
+    return { success: true, id, status: normalized };
+  }
+
+  async deleteContactMessage(id: string) {
+    const log = await this.prisma.auditLog.findUnique({ where: { id } });
+    if (!log || log.action !== 'CONTACT_SUBMISSION') {
+      throw new NotFoundException(`Contact message "${id}" not found.`);
+    }
+
+    await this.prisma.auditLog.delete({ where: { id } });
+    return { success: true, id };
   }
 }

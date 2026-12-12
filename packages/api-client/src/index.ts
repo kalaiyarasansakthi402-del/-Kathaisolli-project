@@ -209,6 +209,9 @@ export class KathaisolliApiClient {
 
     getEpisodes: (slug: string) =>
       this.client.get<any[]>(`/series/${slug}/episodes`).then((r) => r.data),
+
+    submitContact: (data: { name: string; email: string; subject?: string; message: string }) =>
+      this.client.post<{ success: boolean; id: string; createdAt: string }>('/contact', data).then((r) => r.data),
   };
 
   // --- Playback (100% Free) ---
@@ -429,6 +432,18 @@ export class KathaisolliApiClient {
 
     deleteStorageFile: (id: string) =>
       this.client.delete<any>(`/admin/storage/files/${id}`).then((r) => r.data),
+
+    // Contact Form Messages
+    listContactMessages: (status?: string) =>
+      this.client
+        .get<any[]>('/admin/contact-messages', { params: status ? { status } : undefined })
+        .then((r) => r.data),
+
+    updateContactMessageStatus: (id: string, status: string) =>
+      this.client.patch<any>(`/admin/contact-messages/${id}`, { status }).then((r) => r.data),
+
+    deleteContactMessage: (id: string) =>
+      this.client.delete<any>(`/admin/contact-messages/${id}`).then((r) => r.data),
 
     // Reports & Analytics
     getReports: (params?: { timeframe?: string; startDate?: string; endDate?: string }) =>

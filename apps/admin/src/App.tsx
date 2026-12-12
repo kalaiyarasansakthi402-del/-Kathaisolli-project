@@ -85,6 +85,11 @@ const AdminPasswordResetRequestsPage = lazyWithRetry(() =>
     default: m.AdminPasswordResetRequestsPage,
   }))
 );
+const AdminContactMessagesPage = lazyWithRetry(() =>
+  import('./pages/AdminContactMessagesPage').then((m) => ({
+    default: m.AdminContactMessagesPage,
+  }))
+);
 
 const RouteLoadingFallback = () => (
   <div className="min-h-[50vh] flex flex-col items-center justify-center space-y-3">
@@ -207,6 +212,7 @@ export const App: React.FC = () => {
               <Route path="/admin/creators" element={<Navigate to="/admin" replace />} />
               <Route path="/admin/moderation" element={<AdminSubmissionsPage />} />
               <Route path="/admin/submissions" element={<AdminSubmissionsPage />} />
+              <Route path="/admin/contact-messages" element={<AdminContactMessagesPage />} />
               <Route
                 path="/admin/password-reset-requests"
                 element={<AdminPasswordResetRequestsPage />}

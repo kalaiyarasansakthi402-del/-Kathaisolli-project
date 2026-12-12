@@ -77,8 +77,8 @@ export const CreateStoryUnifiedPage: React.FC = () => {
   const [tamilTitle, setTamilTitle] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [authorName, setAuthorName] = useState('குகநாதன்');
-  const [narratorName, setNarratorName] = useState('By Anzles Studio');
+  const [authorName, setAuthorName] = useState('');
+  const [narratorName, setNarratorName] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [languageId, setLanguageId] = useState('ta');
   const [storyStatus, setStoryStatus] = useState<'DRAFT' | 'PUBLISHED'>('PUBLISHED');
@@ -168,8 +168,8 @@ export const CreateStoryUnifiedPage: React.FC = () => {
       setTitle(existingStory.title || '');
       setTamilTitle(existingStory.tamilTitle || '');
       setDescription(existingStory.fullDescription || existingStory.shortDescription || '');
-      setAuthorName(existingStory.authorName || 'குகநாதன்');
-      setNarratorName(existingStory.narratorName || 'By Anzles Studio');
+      setAuthorName(existingStory.authorName || '');
+      setNarratorName(existingStory.narratorName || '');
       setCategoryId(existingStory.categoryId || '');
       setLanguageId(existingStory.languageId || 'ta');
       setStoryStatus(existingStory.status || 'DRAFT');
@@ -496,8 +496,8 @@ export const CreateStoryUnifiedPage: React.FC = () => {
           shortDescription: description.trim().slice(0, 480) || displayTitle,
           fullDescription: description.trim() || undefined,
           coverImage: finalCoverUrl || undefined,
-          authorName: authorName.trim() || 'குகநாதன்',
-          narratorName: narratorName.trim() || 'By Anzles Studio',
+          authorName: authorName.trim() || undefined,
+          narratorName: narratorName.trim() || undefined,
           categoryId: categoryId || (categories[0]?.id || 'general'),
           languageId: languageId || 'ta',
           status: targetStatus,
@@ -531,8 +531,8 @@ export const CreateStoryUnifiedPage: React.FC = () => {
           shortDescription: description.trim().slice(0, 480) || displayTitle,
           fullDescription: description.trim() || undefined,
           coverImage: finalCoverUrl || undefined,
-          authorName: authorName.trim() || 'குகநாதன்',
-          narratorName: narratorName.trim() || 'By Anzles Studio',
+          authorName: authorName.trim() || undefined,
+          narratorName: narratorName.trim() || undefined,
           categoryId: categoryId || undefined,
           languageId: languageId || undefined,
           status: targetStatus,
@@ -656,7 +656,9 @@ export const CreateStoryUnifiedPage: React.FC = () => {
         setOverallProgress(100);
         setIsComplete(true);
         setGlobalSuccess(
-          'கதை விவரங்களும் அத்தியாயங்களும் வெற்றிகரமாக உருவாக்கப்பட்டு பதிவேற்றப்பட்டன! (Story & chapters uploaded successfully)'
+          targetStatus === 'DRAFT'
+            ? 'கதை வரைவாக வெற்றிகரமாக சேமிக்கப்பட்டது! (Story saved as draft successfully)'
+            : 'கதை விவரங்களும் அத்தியாயங்களும் வெற்றிகரமாக உருவாக்கப்பட்டு பதிவேற்றப்பட்டன! (Story & chapters uploaded successfully)'
         );
       }
     } catch (err: any) {
@@ -984,7 +986,7 @@ export const CreateStoryUnifiedPage: React.FC = () => {
               </label>
               <input
                 type="text"
-                placeholder="குகநாதன்"
+                placeholder="எழுத்தாளர் பெயர் (Author Name)"
                 value={authorName}
                 onChange={(e) => setAuthorName(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700 font-tamil"
@@ -997,7 +999,7 @@ export const CreateStoryUnifiedPage: React.FC = () => {
               </label>
               <input
                 type="text"
-                placeholder="By Anzles Studio"
+                placeholder="குரல் / ஸ்டுடியோ பெயர் (Narrator / Studio)"
                 value={narratorName}
                 onChange={(e) => setNarratorName(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
@@ -1248,42 +1250,12 @@ export const CreateStoryUnifiedPage: React.FC = () => {
           />
         </div>
 
-        {/* Audio / Video Media Type Selector & Drag & Drop + Preview Player */}
+        {/* MP3 Audio Upload & Preview Player */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-gray-100 border border-gray-200">
-              <button
-                type="button"
-                onClick={() => {
-                  if (chapterMediaKind !== 'audio') {
-                    setChapterMediaKind('audio');
-                    clearCurrentChapterAudio();
-                  }
-                }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  chapterMediaKind === 'audio'
-                    ? 'bg-[#064E3B] text-white shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Audio Only (9 Formats)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (chapterMediaKind !== 'video') {
-                    setChapterMediaKind('video');
-                    clearCurrentChapterAudio();
-                  }
-                }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                  chapterMediaKind === 'video'
-                    ? 'bg-[#064E3B] text-white shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                Video (13 Formats)
-              </button>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#064E3B] text-white text-xs font-bold shadow-sm">
+              <Headphones className="w-3.5 h-3.5" />
+              <span>MP3 Audio Only (.mp3)</span>
             </div>
             <span className="text-[11px] font-semibold text-gray-500">
               Max upload: {formatFileSize(MAX_MEDIA_UPLOAD_BYTES)}
@@ -1297,44 +1269,34 @@ export const CreateStoryUnifiedPage: React.FC = () => {
               onDrop={(e) => {
                 e.preventDefault();
                 const file = e.dataTransfer.files?.[0];
-                if (file) handleAudioFileSelect(file, chapterMediaKind);
+                if (file) handleAudioFileSelect(file, 'audio');
               }}
               className="lg:col-span-5 border-2 border-dashed border-emerald-300 bg-emerald-50/40 rounded-2xl p-5 text-center hover:bg-emerald-50/70 transition-colors"
             >
               <FileAudio className="w-8 h-8 text-emerald-700 mx-auto mb-2 opacity-80" />
               <p className="text-xs font-bold text-gray-800 font-tamil">
-                {chapterMediaKind === 'audio'
-                  ? 'ஆடியோ கோப்பை இங்கே இழுத்து விடுங்கள் (Drop Audio)'
-                  : 'வீடியோ கோப்பை இங்கே இழுத்து விடுங்கள் (Drop Video)'}
+                MP3 ஆடியோ கோப்பை இங்கே இழுத்து விடுங்கள் (Drop .mp3 Audio)
               </p>
               <p className="text-[11px] text-gray-500 font-tamil mb-3">அல்லது தேர்வு செய்யவும்</p>
 
               <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer shadow-sm transition-all hover:scale-105">
                 <Headphones className="w-4 h-4" />
-                <span className="font-tamil">
-                  {chapterMediaKind === 'audio'
-                    ? 'ஆடியோ தேர்வு (Choose Audio)'
-                    : 'வீடியோ தேர்வு (Choose Video)'}
-                </span>
+                <span className="font-tamil">ஆடியோ தேர்வு (Choose MP3)</span>
                 <input
                   type="file"
-                  accept={chapterMediaKind === 'audio' ? AUDIO_ACCEPT_ATTR : VIDEO_ACCEPT_ATTR}
+                  accept={AUDIO_ACCEPT_ATTR}
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) handleAudioFileSelect(file, chapterMediaKind);
+                    if (file) handleAudioFileSelect(file, 'audio');
                   }}
                 />
               </label>
 
-              <div className="mt-3 space-y-1 text-[10px] text-gray-600 text-left bg-white/80 rounded-xl p-2.5 border border-emerald-100">
+              <div className="mt-3 text-[10px] text-gray-600 text-center bg-white/80 rounded-xl p-2 border border-emerald-100">
                 <p>
-                  <span className="font-bold text-[#064E3B]">Audio supported:</span>{' '}
-                  {SUPPORTED_AUDIO_EXTENSIONS.map((e) => e.toUpperCase()).join(', ')}
-                </p>
-                <p>
-                  <span className="font-bold text-[#064E3B]">Video supported:</span>{' '}
-                  {SUPPORTED_VIDEO_EXTENSIONS.map((e) => e.toUpperCase()).join(', ')}
+                  <span className="font-bold text-[#064E3B]">Supported format:</span>{' '}
+                  MP3 (.mp3) மட்டுமே (MP3 Only)
                 </p>
               </div>
             </div>
