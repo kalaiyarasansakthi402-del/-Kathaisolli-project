@@ -8,8 +8,6 @@ import '@nestjs/throttler';
 import '@nestjs/swagger';
 import { PrismaClient } from '@prisma/client';
 import 'firebase-admin/app';
-import 'firebase-admin/auth';
-import 'firebase-admin/firestore';
 import 'firebase-admin/storage';
 import fs from 'node:fs';
 import path from 'node:path';

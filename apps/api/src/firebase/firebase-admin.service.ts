@@ -10,19 +10,29 @@ const DEFAULT_FIREBASE_STORAGE_BUCKET = 'vaagai-audio-books-36a4e.appspot.com';
 
 function getFirebaseAdminModules(): {
   appPkg: typeof import('firebase-admin/app');
-  authPkg: typeof import('firebase-admin/auth');
-  firestorePkg: typeof import('firebase-admin/firestore');
+  authPkg: typeof import('firebase-admin/auth') | null;
+  firestorePkg: typeof import('firebase-admin/firestore') | null;
   storagePkg: typeof import('firebase-admin/storage');
 } | null {
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const appPkg = require('firebase-admin/app');
     // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const authPkg = require('firebase-admin/auth');
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const firestorePkg = require('firebase-admin/firestore');
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const storagePkg = require('firebase-admin/storage');
+    let authPkg: typeof import('firebase-admin/auth') | null = null;
+    let firestorePkg: typeof import('firebase-admin/firestore') | null = null;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      authPkg = require('firebase-admin/auth');
+    } catch {
+      // Optional in serverless runtimes where jwks-rsa/jose ESM interop is blocked
+    }
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      firestorePkg = require('firebase-admin/firestore');
+    } catch {
+      // Optional in serverless runtimes
+    }
     return { appPkg, authPkg, firestorePkg, storagePkg };
   } catch (error: any) {
     return null;
@@ -170,16 +180,16 @@ export class FirebaseAdminService implements OnModuleInit {
   private setAppServices(
     app: App,
     modules?: {
-      authPkg: typeof import('firebase-admin/auth');
-      firestorePkg: typeof import('firebase-admin/firestore');
+      authPkg: typeof import('firebase-admin/auth') | null;
+      firestorePkg: typeof import('firebase-admin/firestore') | null;
       storagePkg: typeof import('firebase-admin/storage');
     },
   ): void {
     const mods = modules || getFirebaseAdminModules();
     if (!mods) return;
     this.app = app;
-    this.auth = mods.authPkg.getAuth(app);
-    this.firestore = mods.firestorePkg.getFirestore(app);
+    this.auth = mods.authPkg ? mods.authPkg.getAuth(app) : null;
+    this.firestore = mods.firestorePkg ? mods.firestorePkg.getFirestore(app) : null;
     this.storage = mods.storagePkg.getStorage(app);
     this.configured = true;
   }
