@@ -608,7 +608,8 @@ export const CategoriesPage: React.FC = () => {
         <EmptyState
           title="வகைப்பாடு கிடைக்கவில்லை (Category Unavailable)"
           description={`"${selectedCategory}" என்ற வகைப்பாடு முடக்கப்பட்டுள்ளது அல்லது தற்போது இல்லை.`}
-          actionLabel="அனைத்து கதைகளையும் பார்க்க (View All Stories)"
+          actionLabel="மேலும் கதைகளைக் காட்டு (Load More Stories)"
+          variant="outline"
           onAction={() => handleSelectCategory('all')}
         />
       ) : filteredStories.length === 0 ? (
@@ -619,7 +620,8 @@ export const CategoriesPage: React.FC = () => {
               ? `"${debouncedQuery}" என்ற தேடலுக்கு பொருத்தமான கதைகள் இல்லை.`
               : 'தேர்ந்தெடுக்கப்பட்ட வகைப்பாட்டில் வெளியிடப்பட்ட கதைகள் எதுவும் இல்லை.'
           }
-          actionLabel="அனைத்து கதைகளையும் பார்க்க (View All Stories)"
+          actionLabel="மேலும் கதைகளைக் காட்டு (Load More Stories)"
+          variant="outline"
           onAction={() => handleSelectCategory('all')}
         />
       ) : (

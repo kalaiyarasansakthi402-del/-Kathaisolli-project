@@ -195,47 +195,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const { api, user } = useAuth();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Default initial queue from COMPLETE_LIBRARY_CATALOG
-  const defaultInitialBook =
-    COMPLETE_LIBRARY_CATALOG.find((b) => b.slug === 'appusamiyum-africa-azhagiyum') ||
-    COMPLETE_LIBRARY_CATALOG.find((b) => b.slug === 'arthashastram') ||
-    COMPLETE_LIBRARY_CATALOG[0];
-
-  const defaultInitialQueue: PlayingTrack[] =
-    defaultInitialBook && defaultInitialBook.chapters.length > 0
-      ? defaultInitialBook.chapters.map((ch) => ({
-          id: ch.id,
-          episodeId: ch.id,
-          title: `${defaultInitialBook.tamilTitle} - ${ch.title}`,
-          seriesId: defaultInitialBook.id,
-          seriesTitle: defaultInitialBook.title,
-          coverImage: defaultInitialBook.coverImageUrl,
-          coverImageUrl: defaultInitialBook.coverImageUrl,
-          narratorName: defaultInitialBook.authorName || defaultInitialBook.narratorName || 'By Anzles Studio',
-          durationSec: ch.durationSeconds,
-          audioUrl: ch.audioUrl || '/audio/arthashastram_01.mp3',
-        }))
-      : [];
-
   const [currentTrack, setCurrentTrack] = useState<PlayingTrack | null>(() => {
     try {
       const saved = localStorage.getItem('kathaisolli_last_track');
       if (saved) return JSON.parse(saved);
     } catch {}
-    if (defaultInitialQueue.length > 0) {
-      return defaultInitialQueue[0];
-    }
-    return {
-      id: 'appusamy-africa-ch1',
-      episodeId: 'appusamy-africa-ch1',
-      title: 'அப்புசாமியும் ஆப்பிரிக்க அழகியும் - அத்தியாயம் 1',
-      seriesTitle: 'பாக்கியம் ராமசாமி',
-      coverImage: '/images/temple-sunset.jpg',
-      coverImageUrl: '/images/temple-sunset.jpg',
-      narratorName: 'பாக்கியம் ராமசாமி',
-      durationSec: 1456,
-      audioUrl: '/audio/arthashastram_01.mp3',
-    };
+    return null;
   });
 
   const [queue, setQueueState] = useState<PlayingTrack[]>(() => {
@@ -246,8 +211,32 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch {}
-    return defaultInitialQueue;
+    return [];
   });
+
+  // Clear stale cached player state if the live catalog has zero published stories
+  useEffect(() => {
+    let cancelled = false;
+    api.catalog
+      .listSeries({ pageSize: 1 })
+      .then((res) => {
+        const totalCount =
+          res?.total ?? (res as any)?.pagination?.total ?? res?.items?.length ?? 0;
+        if (!cancelled && totalCount === 0) {
+          setCurrentTrack(null);
+          setQueueState([]);
+          localStorage.removeItem('kathaisolli_last_track');
+          localStorage.removeItem('kathaisolli_queue');
+          localStorage.removeItem('kathaisolli_queue_index');
+        }
+      })
+      .catch(() => {
+        // Non-blocking: ignore network errors during background catalog check
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
 
   const [queueIndex, setQueueIndex] = useState<number>(() => {
     try {

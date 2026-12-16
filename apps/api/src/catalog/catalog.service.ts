@@ -15,6 +15,7 @@ import { CreateEpisodeDto } from './dto/create-episode.dto';
 import { CreateSeasonDto } from './dto/create-season.dto';
 import { CreateSeriesDto } from './dto/create-series.dto';
 import { formatVksbin } from '../common/id-format';
+import { SubmitContactMessageDto } from './dto/contact-submission.dto';
 
 const seriesSelection = {
   id: true,
@@ -874,5 +875,29 @@ export class CatalogService {
       );
     }
     throw error;
+  }
+
+  async submitContactMessage(input: SubmitContactMessageDto) {
+    const created = await this.prisma.auditLog.create({
+      data: {
+        userId: null,
+        action: 'CONTACT_SUBMISSION',
+        targetType: 'ContactMessage',
+        targetId: null,
+        details: {
+          name: input.name.trim(),
+          email: input.email.trim().toLowerCase(),
+          subject: input.subject?.trim() || 'General Inquiry',
+          message: input.message.trim(),
+          status: 'UNREAD',
+        } as Prisma.InputJsonValue,
+      },
+    });
+
+    return {
+      success: true,
+      id: created.id,
+      createdAt: created.createdAt,
+    };
   }
 }

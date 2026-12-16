@@ -1,7 +1,8 @@
-import { Controller, Get, Header, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { CatalogService } from './catalog.service';
 import { CatalogQueryDto } from './dto/catalog-query.dto';
+import { SubmitContactMessageDto } from './dto/contact-submission.dto';
 
 @ApiTags('Catalog')
 @Controller()
@@ -50,5 +51,11 @@ export class CatalogController {
   @Header('Cache-Control', 'public, max-age=60, s-maxage=300')
   getSeries(@Param('slug') slug: string) {
     return this.catalog.getSeries(slug);
+  }
+
+  @Post('contact')
+  @ApiOperation({ summary: 'Submit a public contact/support message' })
+  submitContactMessage(@Body() input: SubmitContactMessageDto) {
+    return this.catalog.submitContactMessage(input);
   }
 }

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -25,6 +26,10 @@ import { UpdateStoryDto } from './dto/update-story.dto';
 import { CreateChapterDto } from './dto/create-chapter.dto';
 import { UpdateChapterDto } from './dto/update-chapter.dto';
 import { SaveChapterAudioDto } from './dto/save-chapter-audio.dto';
+import {
+  CreateResumableStorageUploadDto,
+  UploadSmallStorageFileDto,
+} from './dto/storage-upload.dto';
 import { CreateStaffDto } from './dto/create-staff.dto';
 import { UpdateStaffRoleDto } from './dto/update-staff-role.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -280,6 +285,21 @@ export class AdminController {
     return this.adminService.deleteStorageFile(id, actor.id);
   }
 
+  @ApiOperation({ summary: 'Create resumable Firebase Storage upload session URL' })
+  @Post('storage/resumable-upload')
+  createResumableStorageUpload(
+    @Body() input: CreateResumableStorageUploadDto,
+    @Headers('origin') origin?: string,
+  ) {
+    return this.adminService.createResumableStorageUpload(input, origin);
+  }
+
+  @ApiOperation({ summary: 'Direct server-side upload for small files (<= 3MB) to Firebase Storage' })
+  @Post('storage/upload')
+  uploadSmallStorageFile(@Body() input: UploadSmallStorageFileDto) {
+    return this.adminService.uploadSmallStorageFile(input);
+  }
+
   // ==========================================
   // REPORTS & ANALYTICS
   // ==========================================
@@ -506,5 +526,31 @@ export class AdminController {
     @CurrentUser() actor: AuthPrincipal,
   ) {
     return this.adminService.deletePasswordResetRequest(id, actor.id);
+  }
+
+  // ==========================================
+  // CONTACT FORM SUBMISSIONS
+  // ==========================================
+  @ApiOperation({ summary: 'List public contact form submissions' })
+  @Get('contact-messages')
+  listContactMessages(
+    @Query('status') status?: string,
+  ) {
+    return this.adminService.listContactMessages(status);
+  }
+
+  @ApiOperation({ summary: 'Update contact message status (UNREAD, READ, REPLIED)' })
+  @Patch('contact-messages/:id')
+  updateContactMessageStatus(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() body: { status: string },
+  ) {
+    return this.adminService.updateContactMessageStatus(id, body?.status);
+  }
+
+  @ApiOperation({ summary: 'Delete a contact message' })
+  @Delete('contact-messages/:id')
+  deleteContactMessage(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.adminService.deleteContactMessage(id);
   }
 }

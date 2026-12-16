@@ -116,10 +116,10 @@ export class FirebaseAdminService implements OnModuleInit {
 
       this.setAppServices(app, modules);
       this.logger.log(`Firebase Admin SDK initialized for project ${projectId}.`);
-    } catch {
+    } catch (err: any) {
       this.clearAppServices();
       const message =
-        'Firebase Admin initialization failed. Verify the server-side credentials, project ID, and Storage bucket configuration.';
+        `Firebase Admin initialization failed (${err?.message || 'unknown error'}). Verify the server-side credentials, project ID, and Storage bucket configuration.`;
       this.logger.error(message);
       if (isProduction) {
         throw new Error(message);
@@ -290,5 +290,69 @@ export class FirebaseAdminService implements OnModuleInit {
     const auth = this.getAuth();
     await auth.setCustomUserClaims(uid, claims);
     this.logger.log('Updated Firebase custom user claims.');
+  }
+
+  public getPublicMediaUrl(storagePath: string): string {
+    const cleanPath = storagePath.replace(/^\/+/, '');
+    const bucket = DEFAULT_FIREBASE_STORAGE_BUCKET;
+    return `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(cleanPath)}?alt=media`;
+  }
+
+  /**
+   * Creates a GCS resumable upload session URI for direct browser-to-Firebase-Storage uploads (supports up to 2GB).
+   */
+  public async createResumableUploadUrl(params: {
+    storagePath: string;
+    contentType: string;
+    origin?: string;
+    customMetadata?: Record<string, string>;
+  }): Promise<{ uploadUrl: string; storagePath: string; publicUrl: string }> {
+    const storage = this.getStorage();
+    const bucket = storage.bucket(DEFAULT_FIREBASE_STORAGE_BUCKET);
+    const cleanPath = params.storagePath.replace(/^\/+/, '');
+    const file = bucket.file(cleanPath);
+
+    const [uploadUrl] = await file.createResumableUpload({
+      origin: params.origin,
+      metadata: {
+        contentType: params.contentType,
+        metadata: params.customMetadata,
+      },
+    });
+
+    return {
+      uploadUrl,
+      storagePath: cleanPath,
+      publicUrl: this.getPublicMediaUrl(cleanPath),
+    };
+  }
+
+  /**
+   * Uploads a small buffer (<= 4MB) directly to Firebase Storage from the server.
+   */
+  public async uploadBuffer(params: {
+    storagePath: string;
+    buffer: Buffer;
+    contentType: string;
+    customMetadata?: Record<string, string>;
+  }): Promise<{ storagePath: string; publicUrl: string; fileSizeBytes: number }> {
+    const storage = this.getStorage();
+    const bucket = storage.bucket(DEFAULT_FIREBASE_STORAGE_BUCKET);
+    const cleanPath = params.storagePath.replace(/^\/+/, '');
+    const file = bucket.file(cleanPath);
+
+    await file.save(params.buffer, {
+      resumable: false,
+      metadata: {
+        contentType: params.contentType,
+        metadata: params.customMetadata,
+      },
+    });
+
+    return {
+      storagePath: cleanPath,
+      publicUrl: this.getPublicMediaUrl(cleanPath),
+      fileSizeBytes: params.buffer.length,
+    };
   }
 }

@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Send, CheckCircle2, AlertCircle, Sparkles, ArrowRight } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 export const ContactPage: React.FC = () => {
+  const { api } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
@@ -11,7 +13,7 @@ export const ContactPage: React.FC = () => {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
@@ -21,11 +23,23 @@ export const ContactPage: React.FC = () => {
     }
 
     setLoading(true);
-    // Simulate real feedback processing and acknowledgment
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await api.catalog.submitContact({
+        name: name.trim(),
+        email: email.trim(),
+        subject: subject.trim() || undefined,
+        message: message.trim(),
+      });
       setSubmitted(true);
-    }, 700);
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.message ||
+          err?.message ||
+          'செய்தியை அனுப்ப முடியவில்லை. மீண்டும் முயற்சிக்கவும் (Failed to send message).',
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
