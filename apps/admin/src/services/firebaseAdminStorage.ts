@@ -1,4 +1,5 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, signInWithCustomToken, signOut, type Auth } from 'firebase/auth';
 import {
   getStorage,
   ref,
@@ -8,13 +9,22 @@ import {
   type UploadTaskSnapshot,
   type StorageError,
 } from 'firebase/storage';
+import type { KathaisolliApiClient } from '@kathaisolli/api-client';
 
 const hasViteEnv = typeof import.meta !== 'undefined' && Boolean(import.meta.env);
 
 const defaultBucket = 'vaagai-audio-books-36a4e.appspot.com';
+const PLACEHOLDER_API_KEYS = new Set([
+  '',
+  'your-firebase-api-key',
+  'your-firebase-web-api-key',
+  'AIzaSyVaagaiAudioBooksPublicAccessKey',
+]);
+
+const rawApiKey = hasViteEnv ? String(import.meta.env.VITE_FIREBASE_API_KEY || '').trim() : '';
 
 const firebaseConfig = {
-  apiKey: (hasViteEnv ? import.meta.env.VITE_FIREBASE_API_KEY : undefined) || 'AIzaSyVaagaiAudioBooksPublicAccessKey',
+  apiKey: rawApiKey || undefined,
   authDomain:
     (hasViteEnv ? import.meta.env.VITE_FIREBASE_AUTH_DOMAIN : undefined) ||
     'vaagai-audio-books-36a4e.firebaseapp.com',
@@ -28,14 +38,90 @@ const firebaseConfig = {
   appId: hasViteEnv ? import.meta.env.VITE_FIREBASE_APP_ID : undefined,
 };
 
+export const isFirebaseClientConfigured = (): boolean =>
+  Boolean(rawApiKey && !PLACEHOLDER_API_KEYS.has(rawApiKey) && firebaseConfig.projectId);
+
 let app: FirebaseApp | null = null;
 let storage: FirebaseStorage | null = null;
+let auth: Auth | null = null;
+let adminApiClient: KathaisolliApiClient | null = null;
 
-try {
-  app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  storage = getStorage(app, `gs://${firebaseConfig.storageBucket.replace(/^gs:\/\//, '')}`);
-} catch (err) {
-  console.warn('[Admin Firebase] Storage init notice:', err);
+if (isFirebaseClientConfigured()) {
+  try {
+    app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+    storage = getStorage(app, `gs://${firebaseConfig.storageBucket.replace(/^gs:\/\//, '')}`);
+    auth = getAuth(app);
+  } catch (err) {
+    console.warn('[Admin Firebase] Storage/Auth init notice:', err);
+  }
+}
+
+export const setAdminStorageApiClient = (client: KathaisolliApiClient | null): void => {
+  adminApiClient = client;
+};
+
+export const signOutAdminFirebase = async (): Promise<void> => {
+  if (auth) {
+    try {
+      await signOut(auth);
+    } catch {
+      // Ignore sign-out errors
+    }
+  }
+};
+
+async function ensureFirebaseAdminSession(): Promise<boolean> {
+  if (!auth || !isFirebaseClientConfigured()) {
+    return false;
+  }
+  if (auth.currentUser) {
+    const tokenResult = await auth.currentUser.getIdTokenResult();
+    if (
+      tokenResult.claims.admin === true ||
+      tokenResult.claims.role === 'ADMIN' ||
+      tokenResult.claims.role === 'SUPER_ADMIN' ||
+      tokenResult.claims.role === 'MODERATOR'
+    ) {
+      return true;
+    }
+  }
+  if (!adminApiClient) {
+    return false;
+  }
+  const { customToken } = await adminApiClient.admin.getFirebaseToken();
+  await signInWithCustomToken(auth, customToken);
+  return true;
+}
+
+const BACKEND_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
+
+async function uploadViaBackendApi(
+  file: File,
+  storagePath: string,
+  kind: 'audio' | 'video' | 'image',
+  bookId: string,
+  chapterId?: string,
+  onProgress?: (progressPercent: number) => void,
+): Promise<{ url: string; storagePath: string; fileSizeBytes: number }> {
+  if (!adminApiClient) {
+    throw new Error(
+      'Firebase Storage upload is not configured and no authenticated backend API client is available.',
+    );
+  }
+  if (file.size > BACKEND_UPLOAD_MAX_BYTES) {
+    throw new Error(
+      'File exceeds Vercel Serverless 4 MB request limit for backend-proxied uploads. Configure VITE_FIREBASE_API_KEY and apply Firebase Storage CORS for direct resumable uploads up to 2 GB.',
+    );
+  }
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('storagePath', storagePath);
+  formData.append('kind', kind);
+  formData.append('bookId', bookId);
+  if (chapterId) {
+    formData.append('chapterId', chapterId);
+  }
+  return adminApiClient.admin.uploadStorageMedia(formData, onProgress);
 }
 
 export type MediaKind = 'audio' | 'video';
@@ -268,55 +354,41 @@ export const uploadBookCoverImage = async (
   const cleanFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
   const storagePath = `kathaisolli/books/${bookId}/cover/${cleanFileName}`;
 
-  if (storage) {
+  if (storage && isFirebaseClientConfigured()) {
     try {
-      const storageRef = ref(storage, storagePath);
-      const uploadTask = uploadBytesResumable(storageRef, file, {
-        contentType: file.type || 'image/jpeg',
-      });
+      const hasSession = await ensureFirebaseAdminSession();
+      if (hasSession) {
+        const storageRef = ref(storage, storagePath);
+        const uploadTask = uploadBytesResumable(storageRef, file, {
+          contentType: file.type || 'image/jpeg',
+        });
 
-      return await new Promise((resolve) => {
-        uploadTask.on(
-          'state_changed',
-          (snapshot: UploadTaskSnapshot) => {
-            const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-            if (onProgress) onProgress(pct);
-          },
-          (error: StorageError) => {
-            console.warn('[Admin Firebase] Cover upload notice:', error);
-            resolve({
-              url: getPublicStorageUrl(storagePath),
-              storagePath,
-              fileSizeBytes: file.size,
-            });
-          },
-          async () => {
-            try {
+        return await new Promise((resolve, reject) => {
+          uploadTask.on(
+            'state_changed',
+            (snapshot: UploadTaskSnapshot) => {
+              const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+              if (onProgress) onProgress(pct);
+            },
+            (error: StorageError) => {
+              reject(new Error(`Firebase cover upload failed (${error.code}): ${error.message}`));
+            },
+            async () => {
               const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
               resolve({ url: downloadUrl, storagePath, fileSizeBytes: file.size });
-            } catch {
-              resolve({ url: getPublicStorageUrl(storagePath), storagePath, fileSizeBytes: file.size });
-            }
-          },
-        );
-      });
-    } catch (err) {
-      console.warn('[Admin Firebase] Storage upload error:', err);
+            },
+          );
+        });
+      }
+    } catch (directErr) {
+      if (!adminApiClient) {
+        throw directErr;
+      }
+      console.warn('[Admin Firebase] Direct cover upload failed, falling back to backend upload:', directErr);
     }
   }
 
-  if (onProgress) {
-    for (let p = 20; p <= 100; p += 20) {
-      onProgress(p);
-      await new Promise((r) => setTimeout(r, 60));
-    }
-  }
-
-  return {
-    url: getPublicStorageUrl(storagePath),
-    storagePath,
-    fileSizeBytes: file.size,
-  };
+  return uploadViaBackendApi(file, storagePath, 'image', bookId, undefined, onProgress);
 };
 
 export interface ChapterMediaUploadResult {
@@ -347,96 +419,79 @@ export const uploadChapterMedia = async (
   const cleanFileName = `${chapterId}${validated.extension}`;
   const storagePath = `kathaisolli/books/${bookId}/chapters/${cleanFileName}`;
 
-  if (storage) {
+  if (storage && isFirebaseClientConfigured()) {
     const maxAttempts = 2;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      try {
-        const storageRef = ref(storage, storagePath);
-        const uploadTask = uploadBytesResumable(storageRef, file, {
-          contentType: validated.contentType,
-          customMetadata: {
-            bookId,
-            chapterId,
-            mediaType: validated.kind,
-            originalExtension: validated.extension,
-            durationSec: String(durationSec),
-            originalName: file.name,
-          },
-        });
+    try {
+      const hasSession = await ensureFirebaseAdminSession();
+      if (hasSession) {
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          try {
+            const storageRef = ref(storage, storagePath);
+            const uploadTask = uploadBytesResumable(storageRef, file, {
+              contentType: validated.contentType,
+              customMetadata: {
+                bookId,
+                chapterId,
+                mediaType: validated.kind,
+                originalExtension: validated.extension,
+                durationSec: String(durationSec),
+                originalName: file.name,
+              },
+            });
 
-        return await new Promise<ChapterMediaUploadResult>((resolve, reject) => {
-          uploadTask.on(
-            'state_changed',
-            (snapshot: UploadTaskSnapshot) => {
-              const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
-              if (onProgress) onProgress(pct);
-            },
-            (error: StorageError) => {
-              console.warn(`[Admin Firebase] Media upload attempt ${attempt} notice:`, error);
-              if (attempt < maxAttempts && error.code === 'storage/retry-limit-exceeded') {
-                reject(error);
-              } else {
-                resolve({
-                  url: getPublicStorageUrl(storagePath),
-                  storagePath,
-                  durationSec,
-                  fileSizeBytes: file.size,
-                  fileName: file.name,
-                  contentType: validated.contentType,
-                  originalExtension: validated.extension,
-                  mediaType: validated.kind,
-                  browserNativePlayable: validated.browserNativePlayable,
-                });
-              }
-            },
-            async () => {
-              try {
-                const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-                resolve({
-                  url: downloadUrl,
-                  storagePath,
-                  durationSec,
-                  fileSizeBytes: file.size,
-                  fileName: file.name,
-                  contentType: validated.contentType,
-                  originalExtension: validated.extension,
-                  mediaType: validated.kind,
-                  browserNativePlayable: validated.browserNativePlayable,
-                });
-              } catch {
-                resolve({
-                  url: getPublicStorageUrl(storagePath),
-                  storagePath,
-                  durationSec,
-                  fileSizeBytes: file.size,
-                  fileName: file.name,
-                  contentType: validated.contentType,
-                  originalExtension: validated.extension,
-                  mediaType: validated.kind,
-                  browserNativePlayable: validated.browserNativePlayable,
-                });
-              }
-            },
-          );
-        });
-      } catch (err) {
-        if (attempt >= maxAttempts) {
-          console.warn('[Admin Firebase] Media upload fallback after retry:', err);
+            return await new Promise<ChapterMediaUploadResult>((resolve, reject) => {
+              uploadTask.on(
+                'state_changed',
+                (snapshot: UploadTaskSnapshot) => {
+                  const pct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+                  if (onProgress) onProgress(pct);
+                },
+                (error: StorageError) => {
+                  reject(new Error(`Firebase media upload failed (${error.code}): ${error.message}`));
+                },
+                async () => {
+                  const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
+                  resolve({
+                    url: downloadUrl,
+                    storagePath,
+                    durationSec,
+                    fileSizeBytes: file.size,
+                    fileName: file.name,
+                    contentType: validated.contentType,
+                    originalExtension: validated.extension,
+                    mediaType: validated.kind,
+                    browserNativePlayable: validated.browserNativePlayable,
+                  });
+                },
+              );
+            });
+          } catch (err: any) {
+            if (attempt >= maxAttempts) {
+              throw err;
+            }
+          }
         }
       }
+    } catch (directErr) {
+      if (!adminApiClient || file.size > BACKEND_UPLOAD_MAX_BYTES) {
+        throw directErr;
+      }
+      console.warn('[Admin Firebase] Direct media upload failed, falling back to backend upload:', directErr);
     }
   }
 
-  if (onProgress) {
-    for (let p = 20; p <= 100; p += 20) {
-      onProgress(p);
-      await new Promise((r) => setTimeout(r, 60));
-    }
-  }
+  const backendResult = await uploadViaBackendApi(
+    file,
+    storagePath,
+    validated.kind,
+    bookId,
+    chapterId,
+    onProgress,
+  );
 
   return {
-    url: getPublicStorageUrl(storagePath),
-    storagePath,
+    url: backendResult.url,
+    storagePath: backendResult.storagePath,
     durationSec,
     fileSizeBytes: file.size,
     fileName: file.name,

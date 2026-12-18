@@ -1,16 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
+  "buildCommand": "pnpm run build",
   "functions": {
     "api/index.ts": {
-      "includeFiles": "dist/**",
+      "includeFiles": "{dist/**,package.json,prisma/**,node_modules/.prisma/**,node_modules/@prisma/**,../../node_modules/.prisma/**,../../node_modules/@prisma/**,../../node_modules/.pnpm/@prisma+client*/**,../../node_modules/firebase-admin/**,../../node_modules/.pnpm/firebase-admin*/**}",
       "maxDuration": 30
     }
   },
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/api"
+      "destination": "/api?path=$1"
     }
   ]
 }

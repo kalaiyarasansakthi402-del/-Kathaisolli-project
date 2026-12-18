@@ -183,7 +183,7 @@ async function bootstrap(): Promise<void> {
       }
       return callback(new Error(`Origin ${origin} not allowed by CORS`));
     },
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'Origin',
       'X-Requested-With',
@@ -199,7 +199,7 @@ async function bootstrap(): Promise<void> {
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
-      forbidNonWhitelisted: true,
+      forbidNonWhitelisted: false,
       transform: true,
     }),
   );
@@ -233,6 +233,10 @@ export default async function handler(req: Request, res: Response) {
     const qs = queryParams.toString();
     if (qs) {
       targetUrl = `${targetUrl}?${qs}`;
+    }
+
+    if ((req as any).query && 'path' in (req as any).query) {
+      delete (req as any).query.path;
     }
   } else {
     const originalUrlHeader =
@@ -270,7 +274,7 @@ export default async function handler(req: Request, res: Response) {
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader(
       'Access-Control-Allow-Methods',
-      'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+      'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
     );
     res.setHeader(
       'Access-Control-Allow-Headers',

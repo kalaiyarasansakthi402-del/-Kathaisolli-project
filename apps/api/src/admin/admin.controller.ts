@@ -8,8 +8,11 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { UserRole } from '@prisma/client';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -278,6 +281,41 @@ export class AdminController {
     @CurrentUser() actor: AuthPrincipal,
   ) {
     return this.adminService.deleteStorageFile(id, actor.id);
+  }
+
+  @ApiOperation({ summary: 'Issue a short-lived Firebase Custom Token for direct admin Storage uploads' })
+  @Get('storage/firebase-token')
+  getFirebaseUploadToken(@CurrentUser() actor: AuthPrincipal) {
+    return this.adminService.getFirebaseUploadToken(actor);
+  }
+
+  @ApiOperation({ summary: 'Upload an image or audio file to Firebase Storage via backend Admin SDK' })
+  @Post('storage/upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 100 * 1024 * 1024 },
+    }),
+  )
+  uploadStorageMedia(
+    @UploadedFile()
+    file:
+      | {
+          originalname: string;
+          mimetype: string;
+          size: number;
+          buffer: Buffer;
+        }
+      | undefined,
+    @Body()
+    body: {
+      storagePath?: string;
+      kind?: 'audio' | 'video' | 'image';
+      bookId?: string;
+      chapterId?: string;
+    },
+    @CurrentUser() actor: AuthPrincipal,
+  ) {
+    return this.adminService.uploadMediaToFirebase(file, body, actor.id);
   }
 
   // ==========================================

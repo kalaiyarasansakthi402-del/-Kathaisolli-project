@@ -55,6 +55,7 @@ export const AdminAudioUploadPage: React.FC = () => {
   const [detectedDuration, setDetectedDuration] = useState<number>(0);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const [pendingChapterId, setPendingChapterId] = useState<string | null>(null);
 
   // Fetch all stories for selection
   const {
@@ -134,26 +135,31 @@ export const AdminAudioUploadPage: React.FC = () => {
     setFormSuccess(null);
 
     try {
-      // 1. Create Chapter in DB
-      const chapter = await api.admin.createChapter(selectedStoryId, {
-        title: chapterTitle.trim(),
-        episodeNumber: chapterNumber,
-        description: audioDescription.trim() || undefined,
-        durationSec: detectedDuration || 0,
-        status: 'PUBLISHED',
-      });
+      // 1. Create Chapter in DB (or reuse pending chapter if retrying a failed upload)
+      let chapterId = pendingChapterId;
+      if (!chapterId) {
+        const chapter = await api.admin.createChapter(selectedStoryId, {
+          title: chapterTitle.trim(),
+          episodeNumber: chapterNumber,
+          description: audioDescription.trim() || undefined,
+          durationSec: detectedDuration || 0,
+          status: 'PUBLISHED',
+        });
+        chapterId = chapter.id;
+        setPendingChapterId(chapterId);
+      }
 
       // 2. Upload file to Firebase Storage
       const uploadRes = await uploadChapterMedia(
         selectedStoryId,
-        chapter.id,
+        chapterId!,
         audioFile,
         mediaKind,
         (pct) => setUploadProgress(pct),
       );
 
       // 3. Save Chapter Audio/Video metadata in DB
-      await api.admin.saveChapterAudio(selectedStoryId, chapter.id, {
+      await api.admin.saveChapterAudio(selectedStoryId, chapterId!, {
         audioUrl: uploadRes.url,
         storagePath: uploadRes.storagePath,
         durationSec: uploadRes.durationSec,
@@ -169,6 +175,7 @@ export const AdminAudioUploadPage: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
 
       setFormSuccess(`"${chapterTitle}" MP3 அத்தியாயம் வெற்றிகரமாகப் பதிவேற்றப்பட்டது!`);
+      setPendingChapterId(null);
       setAudioFile(null);
       setUploadProgress(0);
       setAudioDescription('');

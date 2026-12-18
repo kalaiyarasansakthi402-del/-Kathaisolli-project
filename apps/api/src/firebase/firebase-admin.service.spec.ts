@@ -11,6 +11,7 @@ const mockAuthInstance = {
   getUser: jest.fn(),
   getUserByEmail: jest.fn(),
   setCustomUserClaims: jest.fn(),
+  createCustomToken: jest.fn(),
 };
 
 const mockFirestoreInstance = {
@@ -241,5 +242,62 @@ describe('FirebaseAdminService', () => {
       'user_123',
       { role: 'LISTENER' },
     );
+  });
+
+  it('mints custom tokens with admin claims', async () => {
+    service = new FirebaseAdminService(
+      createConfigService({
+        FIREBASE_PROJECT_ID: DEFAULT_FIREBASE_PROJECT_ID,
+        FIREBASE_SERVICE_ACCOUNT_JSON: serviceAccountJson,
+        NODE_ENV: 'development',
+      }),
+    );
+    service.onModuleInit();
+    mockAuthInstance.createCustomToken.mockResolvedValueOnce('custom-token-abc');
+
+    const token = await service.createCustomToken('admin-1', {
+      admin: true,
+      role: 'ADMIN',
+    });
+
+    expect(token).toBe('custom-token-abc');
+    expect(mockAuthInstance.createCustomToken).toHaveBeenCalledWith('admin-1', {
+      admin: true,
+      role: 'ADMIN',
+    });
+  });
+
+  it('uploads buffers to Firebase Storage and deletes files cleanly', async () => {
+    const mockSave = jest.fn().mockResolvedValue(undefined);
+    const mockDelete = jest.fn().mockResolvedValue(undefined);
+    mockStorageInstance.bucket.mockReturnValue({
+      file: jest.fn(() => ({
+        save: mockSave,
+        delete: mockDelete,
+      })),
+    });
+
+    service = new FirebaseAdminService(
+      createConfigService({
+        FIREBASE_PROJECT_ID: DEFAULT_FIREBASE_PROJECT_ID,
+        FIREBASE_SERVICE_ACCOUNT_JSON: serviceAccountJson,
+        NODE_ENV: 'development',
+      }),
+    );
+    service.onModuleInit();
+
+    const uploaded = await service.uploadBuffer(
+      'kathaisolli/books/b1/chapters/c1.mp3',
+      Buffer.from('mp3-bytes'),
+      'audio/mpeg',
+    );
+
+    expect(uploaded.storagePath).toBe('kathaisolli/books/b1/chapters/c1.mp3');
+    expect(uploaded.publicUrl).toContain('vaagai-audio-books-36a4e.appspot.com');
+    expect(mockSave).toHaveBeenCalledTimes(1);
+
+    const deleted = await service.deleteFileIfExists(uploaded.publicUrl);
+    expect(deleted).toBe(true);
+    expect(mockDelete).toHaveBeenCalledWith({ ignoreNotFound: true });
   });
 });

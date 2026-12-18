@@ -15,6 +15,7 @@ import {
 } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
+import type { AuthPrincipal } from '../auth/auth.types';
 import { CatalogCacheService } from '../catalog/catalog-cache.service';
 import { FirebaseAdminService } from '../firebase/firebase-admin.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
@@ -628,15 +629,54 @@ export class AdminService {
 
     const story = await this.prisma.series.findFirst({
       where: storyWhere,
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        coverImage: true,
+        seasons: {
+          select: {
+            episodes: {
+              select: {
+                mediaAsset: { select: { id: true, objectKey: true } },
+              },
+            },
+          },
+        },
+      },
     });
     if (!story) {
       throw new NotFoundException(`Story "${id}" not found.`);
     }
 
+    const storageKeysToDelete: string[] = [];
+    const mediaAssetIdsToDelete: string[] = [];
+    if (story.coverImage) {
+      storageKeysToDelete.push(story.coverImage);
+    }
+    for (const season of story.seasons) {
+      for (const ep of season.episodes) {
+        if (ep.mediaAsset) {
+          storageKeysToDelete.push(ep.mediaAsset.objectKey);
+          mediaAssetIdsToDelete.push(ep.mediaAsset.id);
+        }
+      }
+    }
+
     await this.prisma.series.delete({
       where: { id: story.id },
     });
+
+    for (const assetId of mediaAssetIdsToDelete) {
+      try {
+        await this.prisma.mediaAsset.delete({ where: { id: assetId } });
+      } catch {
+        // Ignore if referenced elsewhere
+      }
+    }
+
+    await Promise.all(
+      storageKeysToDelete.map((key) => this.firebaseAdmin?.deleteFileIfExists(key)),
+    );
 
     await this.logActivity(actorId, 'DELETE_STORY', 'Series', story.id, {
       title: story.title,
@@ -799,6 +839,8 @@ export class AdminService {
       throw new NotFoundException(`Chapter "${chapterId}" not found.`);
     }
 
+    const oldObjectKey = episode.mediaAsset?.objectKey;
+
     await this.prisma.episode.delete({
       where: { id: chapterId },
     });
@@ -811,6 +853,10 @@ export class AdminService {
       } catch {
         // media asset might be linked elsewhere
       }
+    }
+
+    if (oldObjectKey) {
+      await this.firebaseAdmin?.deleteFileIfExists(oldObjectKey);
     }
 
     await this.logActivity(actorId, 'DELETE_CHAPTER', 'Episode', chapterId, {
@@ -827,6 +873,13 @@ export class AdminService {
     input: SaveChapterAudioDto,
     actorId?: string,
   ) {
+    const trimmedAudioUrl = input.audioUrl?.trim();
+    if (!trimmedAudioUrl || trimmedAudioUrl.startsWith('blob:')) {
+      throw new BadRequestException(
+        'A valid uploaded media URL is required. Local blob URLs cannot be saved.',
+      );
+    }
+
     const episode = await this.prisma.episode.findUnique({
       where: { id: chapterId },
       include: { mediaAsset: true },
@@ -834,6 +887,8 @@ export class AdminService {
     if (!episode) {
       throw new NotFoundException(`Chapter "${chapterId}" not found.`);
     }
+
+    const previousObjectKey = episode.mediaAsset?.objectKey;
 
     const extFromName =
       input.originalExtension ||
@@ -922,6 +977,10 @@ export class AdminService {
       include: { mediaAsset: true },
     });
 
+    if (previousObjectKey && previousObjectKey !== objectKey) {
+      await this.firebaseAdmin?.deleteFileIfExists(previousObjectKey);
+    }
+
     await this.logActivity(actorId, 'UPLOAD_AUDIO', 'Episode', chapterId, {
       title: updated.title,
       audioUrl: input.audioUrl,
@@ -947,12 +1006,14 @@ export class AdminService {
   async deleteChapterAudio(storyId: string, chapterId: string, actorId?: string) {
     const episode = await this.prisma.episode.findUnique({
       where: { id: chapterId },
+      include: { mediaAsset: true },
     });
     if (!episode) {
       throw new NotFoundException(`Chapter "${chapterId}" not found.`);
     }
 
     const oldAssetId = episode.mediaAssetId;
+    const oldObjectKey = episode.mediaAsset?.objectKey;
 
     await this.prisma.episode.update({
       where: { id: chapterId },
@@ -967,6 +1028,10 @@ export class AdminService {
       } catch {
         // Ignored if referenced elsewhere
       }
+    }
+
+    if (oldObjectKey) {
+      await this.firebaseAdmin?.deleteFileIfExists(oldObjectKey);
     }
 
     await this.logActivity(actorId, 'DELETE_AUDIO', 'Episode', chapterId, {
@@ -1239,12 +1304,139 @@ export class AdminService {
     }
 
     await this.prisma.mediaAsset.delete({ where: { id } });
+    await this.firebaseAdmin?.deleteFileIfExists(asset.objectKey);
 
     await this.logActivity(actorId, 'DELETE_STORAGE_FILE', 'MediaAsset', id, {
       path: asset.objectKey,
     });
 
     return { success: true };
+  }
+
+  async getFirebaseUploadToken(actor: AuthPrincipal) {
+    if (!this.firebaseAdmin || !this.firebaseAdmin.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Firebase Admin SDK is not configured on the server. Set FIREBASE_SERVICE_ACCOUNT_JSON or GOOGLE_APPLICATION_CREDENTIALS.',
+      );
+    }
+
+    const isAdminRole =
+      actor.role === UserRole.ADMIN ||
+      actor.role === UserRole.SUPER_ADMIN ||
+      actor.role === UserRole.MODERATOR;
+
+    const customToken = await this.firebaseAdmin.createCustomToken(actor.id, {
+      admin: isAdminRole,
+      role: actor.role,
+    });
+
+    return {
+      customToken,
+      expiresInSeconds: 3600,
+      storageBucket: this.firebaseAdmin.getStorageBucketName(),
+    };
+  }
+
+  async uploadMediaToFirebase(
+    file:
+      | {
+          originalname: string;
+          mimetype: string;
+          size: number;
+          buffer: Buffer;
+        }
+      | undefined,
+    body: {
+      storagePath?: string;
+      kind?: 'audio' | 'video' | 'image';
+      bookId?: string;
+      chapterId?: string;
+    },
+    actorId?: string,
+  ) {
+    if (!file || !file.buffer || file.size < 1) {
+      throw new BadRequestException('A non-empty media file is required.');
+    }
+    if (!this.firebaseAdmin || !this.firebaseAdmin.isConfigured()) {
+      throw new ServiceUnavailableException(
+        'Firebase Admin SDK is not configured on the server. Set FIREBASE_SERVICE_ACCOUNT_JSON or GOOGLE_APPLICATION_CREDENTIALS.',
+      );
+    }
+
+    const kind = body.kind || 'audio';
+    const mime = (file.mimetype || '').split(';')[0].trim().toLowerCase();
+    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+    if (kind === 'image') {
+      const allowedImageMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+      if (!allowedImageMimes.includes(mime) && !/\.(jpe?g|png|webp)$/i.test(safeName)) {
+        throw new BadRequestException('Only JPG, PNG, and WebP cover images are allowed.');
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        throw new BadRequestException('Cover image size must be 10 MB or smaller.');
+      }
+    } else if (kind === 'audio') {
+      if (
+        !mime.startsWith('audio/') &&
+        mime !== 'application/ogg' &&
+        !/\.(mp3|wav|flac|aac|m4a|ogg|wma|aiff?)$/i.test(safeName)
+      ) {
+        throw new BadRequestException('Unsupported audio file format.');
+      }
+    } else if (kind === 'video') {
+      if (
+        !mime.startsWith('video/') &&
+        mime !== 'application/mp4' &&
+        mime !== 'application/mxf' &&
+        mime !== 'application/octet-stream' &&
+        !/\.(mp4|mov|mkv|avi|webm|wmv|flv|f4v|ts|mts|m2ts|3gp|mxf)$/i.test(safeName)
+      ) {
+        throw new BadRequestException('Unsupported video file format.');
+      }
+    }
+
+    const requestedPath = body.storagePath?.trim().replace(/^\/+/, '');
+    let targetPath: string;
+    if (requestedPath && requestedPath.startsWith('kathaisolli/') && !requestedPath.includes('..')) {
+      targetPath = requestedPath;
+    } else if (kind === 'image') {
+      const bookPart = (body.bookId || `story-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+      targetPath = `kathaisolli/books/${bookPart}/cover/${safeName}`;
+    } else {
+      const bookPart = (body.bookId || 'general').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const extMatch = /\.[a-z0-9]+$/i.exec(safeName);
+      const ext = extMatch ? extMatch[0].toLowerCase() : '.mp3';
+      const chapterPart = (body.chapterId || `ch-${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_');
+      targetPath = `kathaisolli/books/${bookPart}/chapters/${chapterPart}${ext}`;
+    }
+
+    const resolvedContentType =
+      mime ||
+      (kind === 'image' ? 'image/jpeg' : kind === 'video' ? 'video/mp4' : 'audio/mpeg');
+
+    const result = await this.firebaseAdmin.uploadBuffer(
+      targetPath,
+      file.buffer,
+      resolvedContentType,
+      {
+        uploadedBy: actorId || 'admin',
+        originalName: safeName,
+      },
+    );
+
+    await this.logActivity(actorId, 'FIREBASE_ADMIN_UPLOAD', 'StorageObject', targetPath, {
+      contentType: resolvedContentType,
+      sizeBytes: file.size,
+      kind,
+    });
+
+    return {
+      url: result.publicUrl,
+      storagePath: result.storagePath,
+      fileSizeBytes: file.size,
+      fileName: file.originalname,
+      contentType: resolvedContentType,
+    };
   }
 
   // ==========================================
@@ -1788,12 +1980,14 @@ export class AdminService {
     }
 
     const firebaseBucket =
+      this.firebaseAdmin?.getStorageBucketName() ||
+      process.env.FIREBASE_STORAGE_BUCKET ||
       process.env.VITE_FIREBASE_STORAGE_BUCKET ||
       'vaagai-audio-books-36a4e.appspot.com';
-    const isFirebaseConfigured = Boolean(firebaseBucket);
+    const isFirebaseConfigured = this.firebaseAdmin?.isConfigured() ?? false;
 
     return {
-      status: database === 'ok' ? 'ok' : 'degraded',
+      status: database === 'ok' && isFirebaseConfigured ? 'ok' : 'degraded',
       database: {
         status: database,
         latencyMs: dbLatencyMs,
@@ -1801,7 +1995,7 @@ export class AdminService {
       storage: {
         provider: 'Firebase Storage',
         bucket: firebaseBucket,
-        status: isFirebaseConfigured ? 'healthy' : 'missing_config',
+        status: isFirebaseConfigured ? 'healthy' : 'missing_credentials',
       },
       system: {
         nodeVersion: process.version,

@@ -473,17 +473,9 @@ export const CreateStoryUnifiedPage: React.FC = () => {
 
       // STEP 1: CREATE OR UPDATE STORY
       if (!storyId || storyOptionIsNew()) {
-        let finalCoverUrl = coverUrlInput.trim() || coverPreview;
-
-        // Upload local cover file to Firebase Storage if provided
-        if (coverFile) {
-          const coverUploadRes = await uploadBookCoverImage(
-            `story-${Date.now()}`,
-            coverFile,
-            (pct) => setCoverUploadProgress(pct)
-          );
-          finalCoverUrl = coverUploadRes.url;
-        }
+        const safeInitialCoverUrl =
+          coverUrlInput.trim() ||
+          (coverPreview && !coverPreview.startsWith('blob:') ? coverPreview : '');
 
         const displayTitle =
           tamilTitle.trim() && title.trim()
@@ -495,7 +487,7 @@ export const CreateStoryUnifiedPage: React.FC = () => {
           tamilTitle: tamilTitle.trim() || undefined,
           shortDescription: description.trim().slice(0, 480) || displayTitle,
           fullDescription: description.trim() || undefined,
-          coverImage: finalCoverUrl || undefined,
+          coverImage: safeInitialCoverUrl || undefined,
           authorName: authorName.trim() || 'குகநாதன்',
           narratorName: narratorName.trim() || 'By Anzles Studio',
           categoryId: categoryId || (categories[0]?.id || 'general'),
@@ -512,12 +504,36 @@ export const CreateStoryUnifiedPage: React.FC = () => {
 
         setPersistedStoryId(storyId);
         setSelectedStoryOption(storyId);
+
+        // Upload local cover file to Firebase Storage using the persisted storyId
+        if (coverFile) {
+          const coverUploadRes = await uploadBookCoverImage(
+            storyId,
+            coverFile,
+            (pct) => setCoverUploadProgress(pct),
+          );
+          await api.admin.updateStory(storyId, {
+            coverImage: coverUploadRes.url,
+          });
+          setCoverPreview(coverUploadRes.url);
+          setCoverUrlInput(coverUploadRes.url);
+          setCoverFile(null);
+        }
       } else {
         // Story already exists: update details
-        let finalCoverUrl = coverUrlInput.trim() || coverPreview;
+        let finalCoverUrl =
+          coverUrlInput.trim() ||
+          (coverPreview && !coverPreview.startsWith('blob:') ? coverPreview : '');
         if (coverFile) {
-          const coverUploadRes = await uploadBookCoverImage(storyId, coverFile);
+          const coverUploadRes = await uploadBookCoverImage(
+            storyId,
+            coverFile,
+            (pct) => setCoverUploadProgress(pct),
+          );
           finalCoverUrl = coverUploadRes.url;
+          setCoverPreview(coverUploadRes.url);
+          setCoverUrlInput(coverUploadRes.url);
+          setCoverFile(null);
         }
 
         const displayTitle =
@@ -557,9 +573,9 @@ export const CreateStoryUnifiedPage: React.FC = () => {
         // Set status to uploading
         updateChapterStatus(i, { status: 'uploading', progress: 10, error: undefined });
 
+        let chapterId = chapter.createdChapterId;
         try {
           // 2a. Create Chapter in DB (or reuse existing)
-          let chapterId = chapter.createdChapterId;
           if (!chapterId) {
             const createdCh = await api.admin.createChapter(storyId, {
               title: chapter.title,
@@ -569,6 +585,9 @@ export const CreateStoryUnifiedPage: React.FC = () => {
               status: targetStatus,
             });
             chapterId = createdCh?.id;
+            if (chapterId) {
+              updateChapterStatus(i, { createdChapterId: chapterId });
+            }
           }
 
           if (!chapterId) {
@@ -608,7 +627,7 @@ export const CreateStoryUnifiedPage: React.FC = () => {
           }
 
           // 2c. Save Chapter Media Metadata in DB
-          if (audioUrl) {
+          if (audioUrl && !audioUrl.startsWith('blob:')) {
             await api.admin.saveChapterAudio(storyId, chapterId, {
               audioUrl,
               storagePath: storagePath || undefined,

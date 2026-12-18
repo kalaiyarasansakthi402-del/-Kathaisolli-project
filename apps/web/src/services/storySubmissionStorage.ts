@@ -10,11 +10,10 @@ import {
 
 const hasViteEnv = typeof import.meta !== 'undefined' && Boolean(import.meta.env);
 const defaultBucket = 'vaagai-audio-books-36a4e.appspot.com';
+const rawApiKey = hasViteEnv ? String(import.meta.env.VITE_FIREBASE_API_KEY || '').trim() : '';
 
 const firebaseConfig = {
-  apiKey:
-    (hasViteEnv ? import.meta.env.VITE_FIREBASE_API_KEY : undefined) ||
-    'AIzaSyVaagaiAudioBooksPublicAccessKey',
+  apiKey: rawApiKey && rawApiKey !== 'your-firebase-api-key' ? rawApiKey : undefined,
   authDomain:
     (hasViteEnv ? import.meta.env.VITE_FIREBASE_AUTH_DOMAIN : undefined) ||
     'vaagai-audio-books-36a4e.firebaseapp.com',

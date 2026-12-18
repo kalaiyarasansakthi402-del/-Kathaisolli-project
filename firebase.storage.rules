@@ -3,53 +3,90 @@ rules_version = '2';
 // Firebase Storage Security Rules for Kathaisolli (vaagai-audio-books-36a4e)
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // User personal storage: Read and write only by the authenticated owner
-    match /users/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+    function isAuthenticated() {
+      return request.auth != null;
     }
 
-    // Public read for published audiobook/video media and cover artwork
-    // Writes restricted to authenticated admins/creators with configurable size (up to 2GB) and media MIME validation
-    match /kathaisolli/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null
-        && (request.auth.token.admin == true || request.auth.token.role in ['ADMIN', 'SUPER_ADMIN', 'CREATOR'])
-        && request.resource != null
+    function isAdmin() {
+      return isAuthenticated()
+        && (
+          request.auth.token.admin == true ||
+          request.auth.token.role in ['ADMIN', 'SUPER_ADMIN']
+        );
+    }
+
+    function isStaffOrCreator() {
+      return isAuthenticated()
+        && (
+          request.auth.token.admin == true ||
+          request.auth.token.role in ['ADMIN', 'SUPER_ADMIN', 'MODERATOR', 'CREATOR']
+        );
+    }
+
+    function isValidMediaUpload() {
+      return request.resource != null
+        && request.resource.size > 0
         && request.resource.size < 2048 * 1024 * 1024
         && (
           request.resource.contentType.matches('audio/.*') ||
           request.resource.contentType.matches('video/.*') ||
-          request.resource.contentType.matches('image/.*') ||
+          (request.resource.contentType.matches('image/.*') && request.resource.size < 10 * 1024 * 1024) ||
           request.resource.contentType in ['application/ogg', 'application/mp4', 'application/mxf', 'application/octet-stream']
         );
     }
 
+    // User personal storage: Read and write only by the authenticated owner
+    match /users/{userId}/{allPaths=**} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Unpublished / draft stories: never publicly readable
+    match /drafts/{allPaths=**} {
+      allow read: if isStaffOrCreator();
+      allow create, update: if isStaffOrCreator() && isValidMediaUpload();
+      allow delete: if isAdmin();
+    }
+
+    // Kathaisolli audiobook/video media and cover artwork.
+    // /kathaisolli/drafts/... is protected from public read; published folders are publicly readable.
+    match /kathaisolli/{folder}/{allPaths=**} {
+      allow read: if folder != 'drafts' || isStaffOrCreator();
+      allow create, update: if isStaffOrCreator() && isValidMediaUpload();
+      allow delete: if isAdmin();
+    }
+
     // Private Story Submissions ZIPs: Never publicly readable before admin approval.
-    // Writes allow .zip files up to 500MB; reads restricted strictly to admins.
+    // Creates allow .zip files up to 500MB; reads and deletes restricted strictly to admins.
     match /submissions/{submissionId}/{fileName} {
-      allow read: if request.auth != null
+      allow read: if isAuthenticated()
         && (request.auth.token.admin == true || request.auth.token.role in ['ADMIN', 'SUPER_ADMIN', 'MODERATOR']);
-      allow write: if request.resource != null
+      allow create: if request.resource != null
+        && request.resource.size > 0
         && request.resource.size < 500 * 1024 * 1024
         && fileName.matches('.*\\.zip$')
         && request.resource.contentType in ['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'application/octet-stream'];
+      allow update, delete: if isAdmin();
     }
 
-    // Root-level public assets (never /users or /submissions)
+    // Root-level public assets (never /users, /submissions, /drafts, /private)
     match /{topLevel} {
-      allow read: if !(topLevel in ['users', 'submissions']);
-      allow write: if !(topLevel in ['users', 'submissions'])
-        && request.auth != null
-        && request.auth.token.admin == true;
+      allow read: if !(topLevel in ['users', 'submissions', 'drafts', 'private']);
+      allow create, update: if !(topLevel in ['users', 'submissions', 'drafts', 'private'])
+        && isAdmin()
+        && isValidMediaUpload();
+      allow delete: if !(topLevel in ['users', 'submissions', 'drafts', 'private'])
+        && isAdmin();
     }
 
-    // Public audiobook folders and legacy media paths (strictly excluding private /users and /submissions)
+    // Public audiobook folders and legacy media paths (strictly excluding private folders)
     match /{topLevel}/{allPaths=**} {
-      allow read: if !(topLevel in ['users', 'submissions']);
-      allow write: if !(topLevel in ['users', 'submissions'])
-        && request.auth != null
-        && request.auth.token.admin == true;
+      allow read: if !(topLevel in ['users', 'submissions', 'drafts', 'private', 'kathaisolli']);
+      allow create, update: if !(topLevel in ['users', 'submissions', 'drafts', 'private', 'kathaisolli'])
+        && isAdmin()
+        && isValidMediaUpload();
+      allow delete: if !(topLevel in ['users', 'submissions', 'drafts', 'private', 'kathaisolli'])
+        && isAdmin();
     }
   }
 }

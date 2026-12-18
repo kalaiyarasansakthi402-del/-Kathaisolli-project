@@ -1,9 +1,20 @@
 [
   {
-    "origin": ["*"],
-    "method": ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
+    "origin": [
+      "https://web-kalai21.vercel.app",
+      "https://web-blush-gamma-47.vercel.app",
+      "https://web-aa868kxzt-kalai21.vercel.app",
+      "https://admin-eight-theta-72.vercel.app",
+      "http://localhost:3000",
+      "http://localhost:3001",
+      "http://localhost:3002",
+      "http://localhost:5173",
+      "http://localhost:5174"
+    ],
+    "method": ["GET", "POST", "PUT", "DELETE", "HEAD"],
     "responseHeader": [
       "Content-Type",
+      "Content-Length",
       "Content-Range",
       "Range",
       "Accept-Ranges",
@@ -11,7 +22,14 @@
       "X-Requested-With",
       "Access-Control-Allow-Origin",
       "ETag",
-      "x-goog-resumable"
+      "x-goog-resumable",
+      "x-goog-meta-bookId",
+      "x-goog-meta-chapterId",
+      "x-goog-meta-mediaType",
+      "x-goog-meta-originalExtension",
+      "x-goog-meta-durationSec",
+      "x-goog-meta-originalName",
+      "Authorization"
     ],
     "maxAgeSeconds": 3600
   }

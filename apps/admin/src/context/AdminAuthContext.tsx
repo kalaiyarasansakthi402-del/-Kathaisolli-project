@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { createApiClient, KathaisolliApiClient } from '@kathaisolli/api-client';
 import type { User, UserRole } from '@kathaisolli/shared-types';
+import {
+  setAdminStorageApiClient,
+  signOutAdminFirebase,
+} from '../services/firebaseAdminStorage';
 
 export interface AdminPermissions {
   canAccessDashboard: boolean;
@@ -88,6 +92,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setUser(null);
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    void signOutAdminFirebase();
   }, []);
 
   const handleUnauthorized = useCallback(() => {
@@ -114,11 +119,13 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         : 'http://localhost:3000/api/v1';
     }
 
-    return createApiClient({
+    const client = createApiClient({
       baseURL,
       getToken: () => token,
       onUnauthorized: handleUnauthorized,
     });
+    setAdminStorageApiClient(client);
+    return client;
   }, [token, handleUnauthorized]);
 
   // Permissions model based on authenticated role

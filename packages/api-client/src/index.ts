@@ -57,6 +57,7 @@ export class KathaisolliApiClient {
 
     this.client = axios.create({
       baseURL: resolvedBaseUrl,
+      timeout: 30_000,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -77,6 +78,15 @@ export class KathaisolliApiClient {
       (error) => {
         if (error.response?.status === 401 && config.onUnauthorized) {
           config.onUnauthorized();
+        }
+        if (!error.response) {
+          const isTimeout =
+            error.code === 'ECONNABORTED' ||
+            String(error.message || '').toLowerCase().includes('timeout');
+          const friendlyMessage = isTimeout
+            ? 'Backend server request timed out. If the Render API is waking up from sleep, please retry in a few seconds.'
+            : `Unable to reach the backend API (${resolvedBaseUrl}). Verify VITE_API_URL, server availability, and CORS configuration.`;
+          error.message = friendlyMessage;
         }
         return Promise.reject(error);
       },
@@ -429,6 +439,41 @@ export class KathaisolliApiClient {
 
     deleteStorageFile: (id: string) =>
       this.client.delete<any>(`/admin/storage/files/${id}`).then((r) => r.data),
+
+    getFirebaseToken: () =>
+      this.client
+        .get<{ customToken: string; expiresInSeconds: number; storageBucket: string }>(
+          '/admin/storage/firebase-token',
+        )
+        .then((r) => r.data),
+
+    uploadStorageMedia: (
+      formData: FormData,
+      onProgress?: (progressPercent: number) => void,
+    ) =>
+      this.client
+        .post<{
+          url: string;
+          storagePath: string;
+          fileSizeBytes: number;
+          fileName: string;
+          contentType: string;
+        }>('/admin/storage/upload', formData, {
+          timeout: 300_000,
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+          onUploadProgress: (evt) => {
+            if (onProgress && evt.total && evt.total > 0) {
+              const pct = Math.min(99, Math.round((evt.loaded / evt.total) * 100));
+              onProgress(pct);
+            }
+          },
+        })
+        .then((r) => {
+          if (onProgress) onProgress(100);
+          return r.data;
+        }),
 
     // Reports & Analytics
     getReports: (params?: { timeframe?: string; startDate?: string; endDate?: string }) =>

@@ -1,12 +1,13 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as fs from 'node:fs';
 import type { App, ServiceAccount } from 'firebase-admin/app';
 import type { Auth, DecodedIdToken, UserRecord } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
 import type { Storage } from 'firebase-admin/storage';
 
 export const DEFAULT_FIREBASE_PROJECT_ID = 'vaagai-audio-books-36a4e';
-const DEFAULT_FIREBASE_STORAGE_BUCKET = 'vaagai-audio-books-36a4e.appspot.com';
+export const DEFAULT_FIREBASE_STORAGE_BUCKET = 'vaagai-audio-books-36a4e.appspot.com';
 
 function getFirebaseAdminModules(): {
   appPkg: typeof import('firebase-admin/app');
@@ -59,6 +60,13 @@ export class FirebaseAdminService implements OnModuleInit {
       this.configService.get<string>('FIREBASE_PROJECT_ID') ||
       process.env.FIREBASE_PROJECT_ID ||
       DEFAULT_FIREBASE_PROJECT_ID;
+    const rawBucket =
+      this.configService.get<string>('FIREBASE_STORAGE_BUCKET') ||
+      process.env.FIREBASE_STORAGE_BUCKET ||
+      this.configService.get<string>('VITE_FIREBASE_STORAGE_BUCKET') ||
+      process.env.VITE_FIREBASE_STORAGE_BUCKET ||
+      DEFAULT_FIREBASE_STORAGE_BUCKET;
+    const storageBucket = rawBucket.replace(/^gs:\/\//, '').trim() || DEFAULT_FIREBASE_STORAGE_BUCKET;
     const rawServiceAccount =
       this.configService.get<string>('FIREBASE_SERVICE_ACCOUNT_JSON') ||
       process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
@@ -78,7 +86,7 @@ export class FirebaseAdminService implements OnModuleInit {
     }
 
     const existingApps = appPkg.getApps();
-    if (existingApps.length === 0 && !rawServiceAccount?.trim() && !credentialsPath) {
+    if (existingApps.length === 0 && !rawServiceAccount?.trim() && !credentialsPath?.trim()) {
       this.failInitialization(
         'Firebase Admin credentials are missing. Configure FIREBASE_SERVICE_ACCOUNT_JSON or GOOGLE_APPLICATION_CREDENTIALS.',
         isProduction,
@@ -86,12 +94,22 @@ export class FirebaseAdminService implements OnModuleInit {
       return;
     }
 
+    if (existingApps.length === 0 && !rawServiceAccount?.trim() && credentialsPath?.trim()) {
+      if (!fs.existsSync(credentialsPath.trim())) {
+        this.failInitialization(
+          'GOOGLE_APPLICATION_CREDENTIALS points to a file that does not exist.',
+          isProduction,
+        );
+        return;
+      }
+    }
+
     try {
       if (existingApps.length > 0) {
         const existingApp = existingApps.find(
           (candidate) =>
             candidate.options.projectId === projectId &&
-            candidate.options.storageBucket === DEFAULT_FIREBASE_STORAGE_BUCKET &&
+            candidate.options.storageBucket === storageBucket &&
             Boolean(candidate.options.credential),
         );
 
@@ -111,7 +129,7 @@ export class FirebaseAdminService implements OnModuleInit {
       const app = appPkg.initializeApp({
         credential,
         projectId,
-        storageBucket: DEFAULT_FIREBASE_STORAGE_BUCKET,
+        storageBucket,
       });
 
       this.setAppServices(app, modules);
@@ -290,5 +308,101 @@ export class FirebaseAdminService implements OnModuleInit {
     const auth = this.getAuth();
     await auth.setCustomUserClaims(uid, claims);
     this.logger.log('Updated Firebase custom user claims.');
+  }
+
+  /**
+   * Mints a short-lived Firebase Custom Token with RBAC claims so authenticated
+   * admins/creators can upload directly to Firebase Storage under Security Rules.
+   */
+  public async createCustomToken(
+    uid: string,
+    developerClaims?: Record<string, unknown>,
+  ): Promise<string> {
+    const auth = this.getAuth();
+    return auth.createCustomToken(uid, developerClaims);
+  }
+
+  /**
+   * Returns the configured Storage bucket name.
+   */
+  public getStorageBucketName(): string {
+    return (
+      this.app?.options.storageBucket ||
+      process.env.FIREBASE_STORAGE_BUCKET ||
+      process.env.VITE_FIREBASE_STORAGE_BUCKET ||
+      DEFAULT_FIREBASE_STORAGE_BUCKET
+    ).replace(/^gs:\/\//, '');
+  }
+
+  /**
+   * Uploads a Buffer directly to Firebase Storage via Admin SDK.
+   */
+  public async uploadBuffer(
+    storagePath: string,
+    buffer: Buffer,
+    contentType: string,
+    metadata?: Record<string, string>,
+  ): Promise<{ storagePath: string; publicUrl: string }> {
+    const storage = this.getStorage();
+    const bucketName = this.getStorageBucketName();
+    const bucket = storage.bucket(bucketName);
+    const file = bucket.file(storagePath);
+
+    await file.save(buffer, {
+      resumable: false,
+      metadata: {
+        contentType,
+        cacheControl: 'public, max-age=31536000',
+        ...(metadata ? { metadata } : {}),
+      },
+    });
+
+    const publicUrl = `https://firebasestorage.googleapis.com/v0/b/${bucketName}/o/${encodeURIComponent(storagePath)}?alt=media`;
+    return { storagePath, publicUrl };
+  }
+
+  /**
+   * Deletes an object from Firebase Storage if it exists and Admin SDK is configured.
+   * Returns true if deleted, false if skipped or not found.
+   */
+  public async deleteFileIfExists(storagePath?: string | null): Promise<boolean> {
+    if (!storagePath || !this.configured || !this.storage) {
+      return false;
+    }
+    const cleanPath = this.extractStoragePath(storagePath);
+    if (!cleanPath) return false;
+
+    try {
+      const bucket = this.storage.bucket(this.getStorageBucketName());
+      await bucket.file(cleanPath).delete({ ignoreNotFound: true });
+      return true;
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Failed to delete Firebase Storage object "${cleanPath}": ${message}`);
+      return false;
+    }
+  }
+
+  /**
+   * Extracts a bucket-relative object path from either a raw path or a Firebase download URL.
+   */
+  public extractStoragePath(pathOrUrl: string): string | null {
+    const trimmed = pathOrUrl.trim();
+    if (!trimmed) return null;
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      return trimmed.replace(/^\/+/, '');
+    }
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.hostname === 'firebasestorage.googleapis.com') {
+        const match = /\/o\/([^?]+)/.exec(parsed.pathname);
+        if (match?.[1]) {
+          return decodeURIComponent(match[1]);
+        }
+      }
+    } catch {
+      return null;
+    }
+    return null;
   }
 }

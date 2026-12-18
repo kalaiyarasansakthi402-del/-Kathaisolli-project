@@ -707,3 +707,114 @@ describe('AdminService - Category Management', () => {
     });
   });
 });
+
+describe('AdminService - Firebase Storage & Media Upload', () => {
+  const prisma = {
+    $queryRaw: jest.fn().mockResolvedValue([{ '?column?': 1 }]),
+    episode: {
+      findUnique: jest.fn(),
+      update: jest.fn(),
+    },
+    mediaAsset: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
+    auditLog: {
+      create: jest.fn().mockResolvedValue({ id: 'log-media' }),
+    },
+  };
+
+  const firebaseAdmin = {
+    isConfigured: jest.fn().mockReturnValue(true),
+    getStorageBucketName: jest.fn().mockReturnValue('vaagai-audio-books-36a4e.appspot.com'),
+    createCustomToken: jest.fn().mockResolvedValue('firebase-custom-token'),
+    uploadBuffer: jest.fn().mockResolvedValue({
+      storagePath: 'kathaisolli/books/story-1/chapters/ch-1.mp3',
+      publicUrl:
+        'https://firebasestorage.googleapis.com/v0/b/vaagai-audio-books-36a4e.appspot.com/o/kathaisolli%2Fbooks%2Fstory-1%2Fchapters%2Fch-1.mp3?alt=media',
+    }),
+    deleteFileIfExists: jest.fn().mockResolvedValue(true),
+  };
+
+  let service: AdminService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    firebaseAdmin.isConfigured.mockReturnValue(true);
+    const module = await Test.createTestingModule({
+      providers: [
+        AdminService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: FirebaseAdminService, useValue: firebaseAdmin },
+      ],
+    }).compile();
+    service = module.get(AdminService);
+  });
+
+  it('issues a Firebase custom token for authenticated admins', async () => {
+    const res = await service.getFirebaseUploadToken({
+      id: 'admin-1',
+      email: 'admin@kathaisolli.com',
+      role: UserRole.ADMIN,
+    } as any);
+
+    expect(res.customToken).toBe('firebase-custom-token');
+    expect(firebaseAdmin.createCustomToken).toHaveBeenCalledWith('admin-1', {
+      admin: true,
+      role: UserRole.ADMIN,
+    });
+  });
+
+  it('rejects upload token when Firebase Admin is unconfigured', async () => {
+    firebaseAdmin.isConfigured.mockReturnValue(false);
+
+    await expect(
+      service.getFirebaseUploadToken({
+        id: 'admin-1',
+        email: 'admin@kathaisolli.com',
+        role: UserRole.ADMIN,
+      } as any),
+    ).rejects.toThrow(ServiceUnavailableException);
+  });
+
+  it('uploads MP3 audio to Firebase Storage via Admin SDK', async () => {
+    const res = await service.uploadMediaToFirebase(
+      {
+        originalname: 'chapter1.mp3',
+        mimetype: 'audio/mpeg',
+        size: 1024,
+        buffer: Buffer.from('fake-mp3'),
+      },
+      { kind: 'audio', bookId: 'story-1', chapterId: 'ch-1' },
+      'admin-1',
+    );
+
+    expect(res.storagePath).toBe('kathaisolli/books/story-1/chapters/ch-1.mp3');
+    expect(res.url).toContain('firebasestorage.googleapis.com');
+    expect(firebaseAdmin.uploadBuffer).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects blob URLs in saveChapterAudio', async () => {
+    await expect(
+      service.saveChapterAudio(
+        'story-1',
+        'ch-1',
+        { audioUrl: 'blob:http://localhost:3002/12345' },
+        'admin-1',
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('reports Firebase Storage status accurately in getSystemHealth', async () => {
+    firebaseAdmin.isConfigured.mockReturnValue(false);
+    const degraded = await service.getSystemHealth();
+    expect(degraded.status).toBe('degraded');
+    expect(degraded.storage.status).toBe('missing_credentials');
+
+    firebaseAdmin.isConfigured.mockReturnValue(true);
+    const healthy = await service.getSystemHealth();
+    expect(healthy.status).toBe('ok');
+    expect(healthy.storage.status).toBe('healthy');
+  });
+});
